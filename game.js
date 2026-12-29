@@ -23,11 +23,13 @@ const GAME_STATES = {
 
 const PHYSICS = {
   gravity: 1650,          // px/s^2
+  fallGravityMult: 1.32,  // slightly heavier descent for realistic feel
   moveAccel: 2200,        // px/s^2
   maxSpeedX: 460,         // px/s
   groundFriction: 0.87,
   airDrag: 0.985,
-  jumpVelocity: -690,     // px/s (ollie impulse)
+  jumpVelocity: -700,     // px/s (ollie impulse)
+  jumpCutMult: 0.55,      // shorter hop when releasing Space early
   coyoteTime: 0.12,       // s
 };
 
@@ -224,11 +226,32 @@ const player = {
   targetAngle: 0,
   leanAngle: 0,
   wheelSpin: 0,
+  scaleX: 1,
+  scaleY: 1,
+  airPitch: 0,
+  wasOnGround: true,
   isTricking: false,
   activeTrick: null,
   trickTimer: 0,
   invulnerableTimer: 0,
 };
+
+const particles = [];
+
+function spawnDust(x, y, count = 6, color = "rgba(241, 245, 249, 0.75)") {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: x + (Math.random() - 0.5) * 26,
+      y: y - Math.random() * 4,
+      vx: (Math.random() - 0.5) * 140,
+      vy: -20 - Math.random() * 75,
+      size: 3 + Math.random() * 4,
+      life: 0.35 + Math.random() * 0.2,
+      maxLife: 0.55,
+      color,
+    });
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 4. Input Handling
@@ -372,11 +395,19 @@ function update(dt) {
     player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
   }
 
-  // Jump / Ollie
+  // Jump / Ollie (Space, W, or Up)
   if (input.jumpJustPressed && player.coyoteTimer > 0) {
     player.vy = PHYSICS.jumpVelocity;
     player.onGround = false;
     player.coyoteTimer = 0;
+    // Takeoff stretch animation
+    player.scaleX = 0.88;
+    player.scaleY = 1.15;
+    spawnDust(player.x + player.width / 2, player.y + player.height, 7);
+  }
+  // Variable jump height when releasing jump early while rising
+  if (!input.jump && player.vy < -180) {
+    player.vy *= Math.pow(PHYSICS.jumpCutMult, dt * 8);
   }
   input.jumpJustPressed = false;
 
@@ -399,9 +430,10 @@ function update(dt) {
     }
   }
 
-  // Gravity & integration
+  // Gravity (heavier on descent for crisp, realistic landing) & integration
   const prevBottom = player.y + player.height;
-  player.vy += PHYSICS.gravity * dt;
+  const gravMult = player.vy > 0 ? PHYSICS.fallGravityMult : 1;
+  player.vy += PHYSICS.gravity * gravMult * dt;
   player.x += player.vx * dt;
   player.y += player.vy * dt;
 
@@ -482,12 +514,42 @@ function update(dt) {
     }
   }
 
+  // Landing squash animation & dust puff
+  if (player.onGround && !player.wasOnGround) {
+    player.scaleX = 1.18;
+    player.scaleY = 0.82;
+    spawnDust(player.x + player.width / 2, player.y + player.height, 9);
+  }
+  player.wasOnGround = player.onGround;
+
+  // Smoothly recover squash/stretch back to (1, 1)
+  const scaleLerp = Math.min(1, dt * 14);
+  player.scaleX += (1 - player.scaleX) * scaleLerp;
+  player.scaleY += (1 - player.scaleY) * scaleLerp;
+
+  // Air pitch tilts nose slightly up when rising and down when falling
+  const targetPitch = player.onGround ? 0 : Math.max(-0.26, Math.min(0.28, player.vy / 2200)) * player.facing;
+  player.airPitch += (targetPitch - player.airPitch) * Math.min(1, dt * 10);
+
   // Smooth alignment, lean, and wheel rotation
   const angleLerp = Math.min(1, dt * 14);
   player.surfaceAngle += (player.targetAngle - player.surfaceAngle) * angleLerp;
   const targetLean = player.onGround ? (player.vx / PHYSICS.maxSpeedX) * 0.14 : 0;
   player.leanAngle += (targetLean - player.leanAngle) * Math.min(1, dt * 12);
   player.wheelSpin += (player.vx * dt) / 6;
+
+  // Update dust particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 120 * dt;
+  }
 
   // Collectibles
   for (const item of level.collectibles) {
@@ -590,6 +652,7 @@ function render() {
   drawObstacles(level);
   drawCollectibles(level);
   drawFinishFlag(level);
+  drawParticles();
   drawPlayer();
   drawHUD(level);
 
@@ -969,6 +1032,18 @@ function drawFinishFlag(level) {
   ctx.fillText("FINISH", finishX + 24, groundY - 123);
 }
 
+function drawParticles() {
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawPlayer() {
   if (player.invulnerableTimer > 0 && Math.floor(player.invulnerableTimer * 12) % 2 === 0) {
     return;
@@ -992,7 +1067,8 @@ function drawPlayer() {
   // Transform anchored at the bottom center (wheels) so board stays aligned with ground/ramps
   ctx.save();
   ctx.translate(centerX, footY);
-  ctx.rotate(player.isTricking ? player.rotation : player.surfaceAngle);
+  ctx.rotate(player.isTricking ? player.rotation : (player.onGround ? player.surfaceAngle : player.airPitch));
+  ctx.scale(player.scaleX, player.scaleY);
 
   // Flip sprite horizontally to match movement direction
   ctx.save();
