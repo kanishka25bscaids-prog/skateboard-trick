@@ -190,6 +190,7 @@ const input = {
   right: false,
   jump: false,
   jumpJustPressed: false,
+  ollieJustPressed: false,
   trickSpin: false,
   trickFlip: false,
 };
@@ -233,6 +234,9 @@ const player = {
   isTricking: false,
   activeTrick: null,
   trickTimer: 0,
+  trickDuration: 0,
+  ollieActive: false,
+  ollieTakeoffY: 0,
   invulnerableTimer: 0,
 };
 
@@ -268,6 +272,9 @@ function onKeyDown(e) {
   if (code === "KeyW" || code === "ArrowUp" || code === "Space") {
     if (!input.jump) input.jumpJustPressed = true;
     input.jump = true;
+  }
+  if (code === "KeyE" || code === "KeyO") {
+    input.ollieJustPressed = true;
   }
   if (code === "KeyJ") input.trickSpin = true;
   if (code === "KeyK") input.trickFlip = true;
@@ -358,6 +365,7 @@ function update(dt) {
 
   if (game.state !== GAME_STATES.PLAYING) {
     input.jumpJustPressed = false;
+    input.ollieJustPressed = false;
     return;
   }
 
@@ -411,6 +419,24 @@ function update(dt) {
   }
   input.jumpJustPressed = false;
 
+  // Ollie trick takeoff (E or O while on ground or within coyote time)
+  if (input.ollieJustPressed && player.coyoteTimer > 0) {
+    player.vy = PHYSICS.jumpVelocity * 1.04;
+    player.onGround = false;
+    player.coyoteTimer = 0;
+    player.ollieActive = true;
+    player.ollieTakeoffY = player.y;
+    player.isTricking = true;
+    player.activeTrick = "Ollie";
+    player.trickDuration = 0.56;
+    player.trickTimer = player.trickDuration;
+    player.scaleX = 0.86;
+    player.scaleY = 1.16;
+    spawnDust(player.x + player.width / 2, player.y + player.height, 8, "rgba(255, 209, 102, 0.85)");
+    showTrickBanner("Ollie!");
+  }
+  input.ollieJustPressed = false;
+
   // Air tricks
   if (!player.onGround && !player.isTricking) {
     if (input.trickSpin) {
@@ -422,11 +448,19 @@ function update(dt) {
 
   if (player.isTricking) {
     player.trickTimer -= dt;
-    player.rotation += dt * 12 * player.facing;
+    if (player.activeTrick === "Ollie") {
+      // Smooth ollie rotation: nose pops up, then levels out in mid-air
+      const progress = Math.max(0, Math.min(1, 1 - player.trickTimer / player.trickDuration));
+      player.rotation = -Math.sin(progress * Math.PI) * 0.58 * player.facing;
+    } else {
+      player.rotation += dt * 12 * player.facing;
+    }
     if (player.trickTimer <= 0) {
       player.isTricking = false;
       player.rotation = 0;
-      player.activeTrick = null;
+      if (player.activeTrick !== "Ollie") {
+        player.activeTrick = null;
+      }
     }
   }
 
@@ -514,11 +548,21 @@ function update(dt) {
     }
   }
 
-  // Landing squash animation & dust puff
+  // Landing squash animation, dust puff & Ollie completion check
   if (player.onGround && !player.wasOnGround) {
     player.scaleX = 1.18;
     player.scaleY = 0.82;
     spawnDust(player.x + player.width / 2, player.y + player.height, 9);
+
+    if (player.ollieActive) {
+      player.ollieActive = false;
+      player.activeTrick = null;
+      game.combo = Math.min(5, game.combo + 1);
+      game.comboTimer = 3.5;
+      const olliePoints = 100 * game.combo;
+      addScore(olliePoints);
+      showTrickBanner(`Ollie Landed! +${olliePoints}`);
+    }
   }
   player.wasOnGround = player.onGround;
 
