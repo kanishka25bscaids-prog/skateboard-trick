@@ -215,6 +215,8 @@ const game = {
   balance: 0, // -1 (left) to +1 (right)
   stability: 100, // 0 to 100% balance health
   failReason: "", // "time" | "lives" | "balance"
+  shakeTimer: 0,
+  shakeIntensity: 0,
   lastTimestamp: 0,
   deltaTime: 0,
   elapsedTime: 0,
@@ -714,10 +716,25 @@ function update(dt) {
     player.invulnerableTimer -= dt;
   } else {
     for (const obs of level.obstacles) {
-      if (rectsOverlap(player, obs)) {
+      // Slightly inset hitbox for fair near-misses
+      const fairObs = {
+        x: obs.x + 6,
+        y: obs.y + 6,
+        width: Math.max(8, obs.width - 12),
+        height: Math.max(8, obs.height - 6),
+      };
+      // Prevent unwanted ground-obstacle clipping when clearly airborne above it during tricks
+      const clearedAbove =
+        (player.isTricking || player.ollieActive) &&
+        player.y + player.height <= fairObs.y + 10;
+
+      if (!clearedAbove && rectsOverlap(player, fairObs)) {
         const wasDoingTrick = player.isTricking || player.ollieActive || game.trickChain.length > 0;
         game.lives -= 1;
         game.stability = Math.max(0, game.stability - 22);
+        game.shakeTimer = 0.25;
+        game.shakeIntensity = 9;
+        spawnDust(player.x + player.width / 2, player.y + player.height / 2, 12, "rgba(248, 113, 113, 0.9)");
         resetCombo(wasDoingTrick ? "Bail! Balance -22%" : "Ouch! Lost Combo");
         player.isTricking = false;
         player.ollieActive = false;
@@ -771,6 +788,9 @@ function update(dt) {
   }
   if (game.achievementTimer > 0) {
     game.achievementTimer -= dt;
+  }
+  if (game.shakeTimer > 0) {
+    game.shakeTimer = Math.max(0, game.shakeTimer - dt);
   }
 
   // High score update
@@ -880,6 +900,13 @@ function rectsOverlap(a, b) {
 function render() {
   const level = getCurrentLevel();
 
+  ctx.save();
+  if (game.shakeTimer > 0) {
+    const sx = (Math.random() - 0.5) * game.shakeIntensity * 2;
+    const sy = (Math.random() - 0.5) * game.shakeIntensity * 2;
+    ctx.translate(sx, sy);
+  }
+
   drawSkyAndSun(level);
   drawClouds(level);
   drawCitySkyline(level);
@@ -893,6 +920,7 @@ function render() {
   drawFinishFlag(level);
   drawParticles();
   drawPlayer();
+  ctx.restore();
   drawHUD(level);
 
   // State overlays with clickable buttons
