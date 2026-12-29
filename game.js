@@ -948,7 +948,7 @@ function render() {
   if (game.state === GAME_STATES.MENU) {
     drawOverlay("SKATEBOARD TRIK", "Reach the target score & cross the finish flag", "#ffd166", "START LEVEL 1");
   } else if (game.state === GAME_STATES.PAUSED) {
-    drawOverlay("PAUSED", "Press P to Resume  |  Press R to Restart", "#ffffff");
+    drawOverlay("PAUSED", "Press P to Resume  |  Press R to Restart", "#ffffff", "RESUME");
   } else if (game.state === GAME_STATES.LEVEL_COMPLETE) {
     drawOverlay(
       `LEVEL ${level.id} COMPLETE!`,
@@ -1760,6 +1760,8 @@ canvas.addEventListener("click", (e) => {
 
   if (game.state === GAME_STATES.MENU) {
     startLevel(0);
+  } else if (game.state === GAME_STATES.PAUSED) {
+    game.state = GAME_STATES.PLAYING;
   } else if (game.state === GAME_STATES.LEVEL_COMPLETE) {
     startLevel(game.currentLevelIndex + 1);
   } else if (game.state === GAME_STATES.GAME_OVER || game.state === GAME_STATES.VICTORY) {
