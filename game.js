@@ -1542,26 +1542,45 @@ function drawHUD(level) {
   ctx.font = "bold 23px Segoe UI, sans-serif";
   ctx.fillText(`SCORE: ${game.score} / ${level.targetScore}`, 32, 59);
 
-  // Mission checklist pill for Level 2 (tricks + combo objectives)
-  if (level.tricksRequired > 0) {
-    ctx.fillStyle = "rgba(9, 14, 28, 0.72)";
-    ctx.fillRect(16, 82, 232, 56);
-    ctx.strokeStyle = goalMet ? "#4ade80" : "rgba(255, 255, 255, 0.16)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(16, 82, 232, 56);
+  // Mission progress & completion status card (both levels)
+  const completedCount =
+    (scoreOk ? 1 : 0) +
+    (level.tricksRequired > 0 ? (tricksOk ? 1 : 0) + (comboOk ? 1 : 0) : 0);
+  const totalCount = level.tricksRequired > 0 ? 3 : 1;
+  const missionPct = completedCount / totalCount;
 
+  ctx.fillStyle = "rgba(9, 14, 28, 0.76)";
+  ctx.fillRect(16, 82, 248, level.tricksRequired > 0 ? 78 : 48);
+  ctx.strokeStyle = goalMet ? "#4ade80" : "rgba(255, 255, 255, 0.16)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(16, 82, 248, level.tricksRequired > 0 ? 78 : 48);
+
+  // Header status + progress bar
+  ctx.font = "bold 11px Segoe UI, sans-serif";
+  ctx.fillStyle = goalMet ? "#4ade80" : "#ffd166";
+  ctx.fillText(
+    goalMet ? "MISSION: COMPLETE ✓" : `MISSION: ${completedCount}/${totalCount} DONE`,
+    28,
+    99
+  );
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.fillRect(28, 106, 224, 6);
+  ctx.fillStyle = goalMet ? "#4ade80" : "#38bdf8";
+  ctx.fillRect(28, 106, 224 * missionPct, 6);
+
+  if (level.tricksRequired > 0) {
     ctx.font = "bold 12px Segoe UI, sans-serif";
     ctx.fillStyle = tricksOk ? "#4ade80" : "#e2e8f0";
     ctx.fillText(
       `${tricksOk ? "✓" : "○"} Clean Tricks: ${game.levelTricksLanded} / ${level.tricksRequired}`,
       28,
-      104
+      130
     );
     ctx.fillStyle = comboOk ? "#4ade80" : "#e2e8f0";
     ctx.fillText(
       `${comboOk ? "✓" : "○"} Best Combo: x${game.bestComboInLevel} / x${level.minCombo}`,
       28,
-      126
+      149
     );
   }
 
