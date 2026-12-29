@@ -62,6 +62,8 @@ const LEVELS = [
     },
     groundY: 608,
     targetScore: 1000,
+    tricksRequired: 0,
+    minCombo: 1,
     timeLimit: 75,
     spawn: { x: 86, y: 540 },
     finishX: 1170,
@@ -116,6 +118,8 @@ const LEVELS = [
     },
     groundY: 608,
     targetScore: 1800,
+    tricksRequired: 5,
+    minCombo: 3,
     timeLimit: 85,
     spawn: { x: 86, y: 540 },
     finishX: 1170,
@@ -203,6 +207,8 @@ const game = {
   combo: 1,
   comboTimer: 0,
   consecutiveTricks: 0,
+  levelTricksLanded: 0,
+  bestComboInLevel: 1,
   trickChain: [],
   chainPoints: 0,
   achievement: "",
@@ -346,6 +352,8 @@ function startLevel(index) {
   game.combo = 1;
   game.comboTimer = 0;
   game.consecutiveTricks = 0;
+  game.levelTricksLanded = 0;
+  game.bestComboInLevel = 1;
   game.trickChain = [];
   game.chainPoints = 0;
   game.achievement = "";
@@ -624,7 +632,9 @@ function update(dt) {
 
         if (cleanLanding) {
           game.consecutiveTricks += chainLen;
+          game.levelTricksLanded += chainLen;
           game.combo = Math.min(10, game.combo + chainLen);
+          game.bestComboInLevel = Math.max(game.bestComboInLevel, game.combo);
           game.comboTimer = 4.5;
           game.stability = Math.min(100, game.stability + (perfectLanding ? 15 : 8));
         } else {
@@ -798,17 +808,26 @@ function update(dt) {
     game.highScore = game.score;
   }
 
-  // Finish line check (requires meeting level score objective)
+  // Finish line check (requires meeting all level mission objectives)
   if (player.x + player.width >= level.finishX) {
-    if (game.score >= level.targetScore) {
+    const scoreOk = game.score >= level.targetScore;
+    const tricksOk = !level.tricksRequired || game.levelTricksLanded >= level.tricksRequired;
+    const comboOk = !level.minCombo || game.bestComboInLevel >= level.minCombo;
+
+    if (scoreOk && tricksOk && comboOk) {
       if (game.currentLevelIndex < LEVELS.length - 1) {
         game.state = GAME_STATES.LEVEL_COMPLETE;
       } else {
         game.state = GAME_STATES.VICTORY;
       }
     } else if (game.trickMessageTimer <= 0) {
-      const needed = level.targetScore - game.score;
-      showTrickBanner(`Need ${needed} more pts to finish!`, "info");
+      if (!scoreOk) {
+        showTrickBanner(`Need ${level.targetScore - game.score} more pts!`, "info");
+      } else if (!tricksOk) {
+        showTrickBanner(`Land ${level.tricksRequired - game.levelTricksLanded} more clean tricks!`, "info");
+      } else {
+        showTrickBanner(`Reach a x${level.minCombo} combo first!`, "info");
+      }
     }
   }
 }
@@ -863,6 +882,8 @@ function resetCombo(message) {
   game.combo = 1;
   game.comboTimer = 0;
   game.consecutiveTricks = 0;
+  game.levelTricksLanded = 0;
+  game.bestComboInLevel = 1;
   game.trickChain = [];
   game.chainPoints = 0;
   if (message) {
@@ -1501,13 +1522,17 @@ function drawHUD(level) {
   ctx.strokeRect(16, 12, CANVAS_WIDTH - 32, 62);
 
   // Left: Level & Score Objective
-  const goalMet = game.score >= level.targetScore;
+  const scoreOk = game.score >= level.targetScore;
+  const tricksOk = !level.tricksRequired || game.levelTricksLanded >= level.tricksRequired;
+  const comboOk = !level.minCombo || game.bestComboInLevel >= level.minCombo;
+  const goalMet = scoreOk && tricksOk && comboOk;
+
   ctx.textAlign = "left";
   ctx.fillStyle = goalMet ? "#4ade80" : "#94a3b8";
   ctx.font = "bold 12px Segoe UI, sans-serif";
   ctx.fillText(
     goalMet
-      ? `LEVEL ${level.id} — GOAL MET! HEAD TO FINISH`
+      ? `LEVEL ${level.id} — ALL GOALS MET! FINISH!`
       : `LEVEL ${level.id} — GOAL: ${level.targetScore} PTS`,
     32,
     31
@@ -1516,6 +1541,29 @@ function drawHUD(level) {
   ctx.fillStyle = goalMet ? "#4ade80" : "#ffd166";
   ctx.font = "bold 23px Segoe UI, sans-serif";
   ctx.fillText(`SCORE: ${game.score} / ${level.targetScore}`, 32, 59);
+
+  // Mission checklist pill for Level 2 (tricks + combo objectives)
+  if (level.tricksRequired > 0) {
+    ctx.fillStyle = "rgba(9, 14, 28, 0.72)";
+    ctx.fillRect(16, 82, 232, 56);
+    ctx.strokeStyle = goalMet ? "#4ade80" : "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(16, 82, 232, 56);
+
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.fillStyle = tricksOk ? "#4ade80" : "#e2e8f0";
+    ctx.fillText(
+      `${tricksOk ? "✓" : "○"} Clean Tricks: ${game.levelTricksLanded} / ${level.tricksRequired}`,
+      28,
+      104
+    );
+    ctx.fillStyle = comboOk ? "#4ade80" : "#e2e8f0";
+    ctx.fillText(
+      `${comboOk ? "✓" : "○"} Best Combo: x${game.bestComboInLevel} / x${level.minCombo}`,
+      28,
+      126
+    );
+  }
 
   // Center-Left: Combo multiplier + decay bar + streak
   const comboX = CANVAS_WIDTH / 2 - 150;
