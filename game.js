@@ -211,7 +211,7 @@ const game = {
 
 const player = {
   x: 86,
-  y: 540,
+  y: 554,
   width: 56,
   height: 54,
   vx: 0,
@@ -220,6 +220,10 @@ const player = {
   coyoteTimer: 0,
   facing: 1,
   rotation: 0,
+  surfaceAngle: 0,
+  targetAngle: 0,
+  leanAngle: 0,
+  wheelSpin: 0,
   isTricking: false,
   activeTrick: null,
   trickTimer: 0,
@@ -298,13 +302,17 @@ function startLevel(index) {
   game.trickMessageTimer = 0;
 
   player.x = level.spawn.x;
-  player.y = level.spawn.y;
+  player.y = level.groundY - player.height;
   player.vx = 0;
   player.vy = 0;
-  player.onGround = false;
+  player.onGround = true;
   player.coyoteTimer = 0;
   player.facing = 1;
   player.rotation = 0;
+  player.surfaceAngle = 0;
+  player.targetAngle = 0;
+  player.leanAngle = 0;
+  player.wheelSpin = 0;
   player.isTricking = false;
   player.activeTrick = null;
   player.trickTimer = 0;
@@ -409,6 +417,7 @@ function update(dt) {
 
   // Ground collision
   player.onGround = false;
+  player.targetAngle = 0;
   if (player.y + player.height >= level.groundY) {
     player.y = level.groundY - player.height;
     player.vy = 0;
@@ -444,7 +453,7 @@ function update(dt) {
     }
   }
 
-  // Ramp slope launch boost
+  // Ramp slope launch boost & board alignment
   for (const ramp of level.ramps) {
     const centerX = player.x + player.width / 2;
     if (centerX >= ramp.x && centerX <= ramp.x + ramp.width) {
@@ -458,6 +467,10 @@ function update(dt) {
         player.y = slopeY - player.height;
         player.vy = 0;
         player.onGround = true;
+        player.targetAngle =
+          ramp.dir === "right"
+            ? -Math.atan2(ramp.height, ramp.width)
+            : Math.atan2(ramp.height, ramp.width);
 
         if ((ramp.dir === "right" && player.vx > 180) || (ramp.dir === "left" && player.vx < -180)) {
           if (t > 0.8 || t < 0.2) {
@@ -468,6 +481,13 @@ function update(dt) {
       }
     }
   }
+
+  // Smooth alignment, lean, and wheel rotation
+  const angleLerp = Math.min(1, dt * 14);
+  player.surfaceAngle += (player.targetAngle - player.surfaceAngle) * angleLerp;
+  const targetLean = player.onGround ? (player.vx / PHYSICS.maxSpeedX) * 0.14 : 0;
+  player.leanAngle += (targetLean - player.leanAngle) * Math.min(1, dt * 12);
+  player.wheelSpin += (player.vx * dt) / 6;
 
   // Collectibles
   for (const item of level.collectibles) {
@@ -954,39 +974,150 @@ function drawPlayer() {
     return;
   }
 
+  const centerX = player.x + player.width / 2;
+  const footY = player.y + player.height;
+  const speedRatio = Math.min(1, Math.abs(player.vx) / PHYSICS.maxSpeedX);
+  const bob = player.onGround ? Math.sin(game.elapsedTime * 12) * 1.5 * speedRatio : 0;
+
+  // Ground shadow directly beneath the board
+  if (player.onGround) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(centerX, footY + 2, 32, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Transform anchored at the bottom center (wheels) so board stays aligned with ground/ramps
   ctx.save();
-  ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
-  ctx.rotate(player.rotation);
+  ctx.translate(centerX, footY);
+  ctx.rotate(player.isTricking ? player.rotation : player.surfaceAngle);
 
-  // Skateboard deck
-  ctx.fillStyle = "#ff6b35";
-  ctx.fillRect(-30, 18, 60, 8);
-  ctx.fillStyle = "#ffd166";
-  ctx.fillRect(-20, 20, 40, 3);
+  // Flip sprite horizontally to match movement direction
+  ctx.save();
+  ctx.scale(player.facing, 1);
 
-  // Wheels
-  ctx.fillStyle = "#f8fafc";
+  // --- Skateboard (aligned at y = 0 bottom of wheels) ---
+  // Wheels with spinning spoke indicator
+  const wheelPositions = [-18, 18];
+  for (const wx of wheelPositions) {
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.arc(wx, -6, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Spinning hub line
+    ctx.strokeStyle = "#ff6b35";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(wx, -6);
+    ctx.lineTo(wx + Math.cos(player.wheelSpin) * 4, -6 + Math.sin(player.wheelSpin) * 4);
+    ctx.stroke();
+  }
+
+  // Trucks
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillRect(-21, -13, 6, 5);
+  ctx.fillRect(15, -13, 6, 5);
+
+  // Deck with curved nose & tail
+  ctx.strokeStyle = "#ff6b35";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.arc(-18, 28, 5, 0, Math.PI * 2);
-  ctx.arc(18, 28, 5, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(-31, -17);
+  ctx.quadraticCurveTo(-24, -12, -16, -12);
+  ctx.lineTo(16, -12);
+  ctx.quadraticCurveTo(24, -12, 31, -17);
+  ctx.stroke();
 
-  // Skater jersey
+  // Grip tape highlight on top of deck
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-26, -16);
+  ctx.lineTo(26, -16);
+  ctx.stroke();
+
+  // --- Skateboarder Sprite (feet planted on deck at y = -16) ---
+  ctx.translate(0, bob);
+  ctx.rotate(player.leanAngle * player.facing);
+
+  // Legs (athletic bent stance)
+  ctx.strokeStyle = "#1e3a8a";
+  ctx.lineWidth = 8;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // Back leg
+  ctx.beginPath();
+  ctx.moveTo(-6, -34);
+  ctx.lineTo(-14, -26);
+  ctx.lineTo(-12, -16);
+  ctx.stroke();
+  // Front leg
+  ctx.beginPath();
+  ctx.moveTo(6, -34);
+  ctx.lineTo(12, -26);
+  ctx.lineTo(13, -16);
+  ctx.stroke();
+
+  // Sneakers planted on the board
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(-17, -19, 11, 5);
+  ctx.fillRect(8, -19, 11, 5);
+  ctx.fillStyle = "#ef476f";
+  ctx.fillRect(-17, -16, 11, 2);
+  ctx.fillRect(8, -16, 11, 2);
+
+  // Torso (sports hoodie/jersey)
   ctx.fillStyle = "#0ea5e9";
-  ctx.fillRect(-10, -8, 20, 26);
+  ctx.beginPath();
+  ctx.roundRect(-11, -55, 22, 24, 6);
+  ctx.fill();
+  // Jersey racing stripe
   ctx.fillStyle = "#ffd166";
-  ctx.fillRect(-10, 4, 20, 5);
+  ctx.fillRect(-11, -43, 22, 5);
 
-  // Head & helmet
+  // Arms for balance
+  ctx.strokeStyle = "#0284c7";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(-8, -50);
+  ctx.lineTo(-22, -40);
+  ctx.moveTo(8, -50);
+  ctx.lineTo(22, -44);
+  ctx.stroke();
+  // Hands
   ctx.fillStyle = "#fde68a";
   ctx.beginPath();
-  ctx.arc(0, -18, 11, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#ef476f";
-  ctx.beginPath();
-  ctx.arc(0, -21, 11, Math.PI, 0);
+  ctx.arc(-22, -40, 3.5, 0, Math.PI * 2);
+  ctx.arc(22, -44, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
+  // Head
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath();
+  ctx.arc(0, -66, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Helmet & visor
+  ctx.fillStyle = "#ef476f";
+  ctx.beginPath();
+  ctx.arc(0, -68, 12, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(2, -70, 12, 4);
+
+  // Eye & smile
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(5, -65, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
   ctx.restore();
 }
 
