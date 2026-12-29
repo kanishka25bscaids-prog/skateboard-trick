@@ -211,6 +211,7 @@ const game = {
   trickFeedbackType: "info", // "success" | "fail" | "info"
   trickMessageTimer: 0,
   balance: 0, // -1 (left) to +1 (right)
+  stability: 100, // 0 to 100% balance health
   lastTimestamp: 0,
   deltaTime: 0,
   elapsedTime: 0,
@@ -337,6 +338,7 @@ function startLevel(index) {
   game.trickChain = [];
   game.chainPoints = 0;
   game.balance = 0;
+  game.stability = 100;
   game.lastTrickName = "";
   game.trickFeedbackType = "info";
   game.trickMessageTimer = 0;
@@ -569,14 +571,17 @@ function update(dt) {
     spawnDust(player.x + player.width / 2, player.y + player.height, 9);
 
     if (game.trickChain.length > 0) {
-      // Failed landing if still mid-spin (not an Ollie)
-      const landedBadly = player.isTricking && player.activeTrick !== "Ollie";
+      // Failed landing if still mid-spin (not an Ollie) or balance pushed past safe limit
+      const landedBadly =
+        (player.isTricking && player.activeTrick !== "Ollie") || Math.abs(game.balance) > 0.88;
       if (landedBadly) {
-        resetCombo("Sloppy Landing! Combo Lost");
+        game.stability = Math.max(0, game.stability - 28);
+        resetCombo(`Sloppy Landing! Balance -28% (${Math.round(game.stability)}%)`);
       } else {
         game.consecutiveTricks += game.trickChain.length;
         game.combo = Math.min(8, game.combo + game.trickChain.length);
         game.comboTimer = 4.0;
+        game.stability = Math.min(100, game.stability + 8);
         const awarded = game.chainPoints * game.combo;
         addScore(awarded);
         const label = game.trickChain.join(" + ");
@@ -641,7 +646,8 @@ function update(dt) {
       if (rectsOverlap(player, obs)) {
         const wasDoingTrick = player.isTricking || player.ollieActive || game.trickChain.length > 0;
         game.lives -= 1;
-        resetCombo(wasDoingTrick ? "Bail! Trick Chain Failed" : "Ouch! Lost Combo");
+        game.stability = Math.max(0, game.stability - 22);
+        resetCombo(wasDoingTrick ? "Bail! Balance -22%" : "Ouch! Lost Combo");
         player.isTricking = false;
         player.ollieActive = false;
         player.activeTrick = null;
@@ -658,12 +664,19 @@ function update(dt) {
     }
   }
 
-  // Live balance meter calculation
+  // Live balance meter calculation (strictly clamped to [-1, 1])
+  const chainWobble = game.trickChain.length * 0.16;
   const targetBalance = player.onGround
-    ? (player.vx / PHYSICS.maxSpeedX) * 0.25
-    : Math.sin(game.elapsedTime * 7) * 0.45 + (player.vx / PHYSICS.maxSpeedX) * 0.35;
+    ? (player.vx / PHYSICS.maxSpeedX) * 0.22
+    : Math.sin(game.elapsedTime * (6 + game.trickChain.length * 2.5)) * (0.35 + chainWobble) +
+      (player.vx / PHYSICS.maxSpeedX) * 0.28;
   game.balance += (targetBalance - game.balance) * Math.min(1, dt * 8);
   game.balance = Math.max(-1, Math.min(1, game.balance));
+
+  // Slowly restore stability while cruising cleanly on the ground
+  if (player.onGround && game.stability < 100) {
+    game.stability = Math.min(100, game.stability + dt * 6);
+  }
 
   // Combo & trick message timers
   if (game.comboTimer > 0) {
@@ -1290,6 +1303,22 @@ function drawPlayer() {
 
   ctx.restore();
   ctx.restore();
+
+  // Floating mini balance meter above the skater during tricks or landings
+  if (!player.onGround || Math.abs(game.balance) > 0.3 || game.stability < 95) {
+    const bw = 54;
+    const bh = 6;
+    const bx = centerX - bw / 2;
+    const by = player.y - 36;
+    ctx.fillStyle = "rgba(9, 14, 28, 0.72)";
+    ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+    ctx.fillStyle = "rgba(74, 222, 128, 0.4)";
+    ctx.fillRect(bx + bw / 2 - 7, by, 14, bh);
+    const mx = bx + bw / 2 + game.balance * (bw / 2 - 3);
+    const ab = Math.abs(game.balance);
+    ctx.fillStyle = ab < 0.35 ? "#4ade80" : ab < 0.7 ? "#ffd166" : "#f87171";
+    ctx.fillRect(mx - 2.5, by - 2, 5, bh + 4);
+  }
 }
 
 function drawHUD(level) {
@@ -1327,12 +1356,12 @@ function drawHUD(level) {
     ctx.fillRect(comboX - 46, 62, 92 * pct, 5);
   }
 
-  // Center-Right: Balance indicator meter
+  // Center-Right: Balance indicator meter + Stability %
   const balX = CANVAS_WIDTH / 2 + 70;
   const balW = 160;
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "bold 12px Segoe UI, sans-serif";
-  ctx.fillText("BALANCE", balX, 31);
+  ctx.fillText(`BALANCE (${Math.round(game.stability)}%)`, balX, 31);
 
   ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
   ctx.fillRect(balX - balW / 2, 40, balW, 12);
