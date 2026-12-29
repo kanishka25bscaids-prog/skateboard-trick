@@ -120,20 +120,20 @@ const LEVELS = [
     spawn: { x: 86, y: 540 },
     finishX: 1170,
     platforms: [
-      { x: 300, y: 480, width: 160, height: 128, color: "#2c3a4f" },
-      { x: 560, y: 425, width: 180, height: 183, color: "#2c3a4f" },
-      { x: 860, y: 470, width: 170, height: 138, color: "#2c3a4f" },
+      { x: 300, baseX: 300, y: 480, baseY: 480, width: 160, height: 128, color: "#1e2a3f", moveAxis: "y", moveAmp: 28, moveSpeed: 1.5, phase: 0 },
+      { x: 560, baseX: 560, y: 425, baseY: 425, width: 180, height: 183, color: "#1e2a3f", moveAxis: "y", moveAmp: 36, moveSpeed: 1.2, phase: 2.1 },
+      { x: 860, baseX: 860, y: 470, baseY: 470, width: 170, height: 138, color: "#1e2a3f", moveAxis: "x", moveAmp: 26, moveSpeed: 1.35, phase: 4.2 },
     ],
     ramps: [
-      { x: 180, y: 518, width: 120, height: 90, dir: "right" },
-      { x: 460, y: 498, width: 100, height: 110, dir: "right" },
-      { x: 740, y: 488, width: 120, height: 120, dir: "left" },
-      { x: 1030, y: 518, width: 110, height: 90, dir: "left" },
+      { x: 180, baseX: 180, y: 518, baseY: 518, width: 120, height: 90, dir: "right", shiftAmp: 18, shiftSpeed: 1.4, phase: 0.5 },
+      { x: 460, baseX: 460, y: 498, baseY: 498, width: 100, height: 110, dir: "right", shiftAmp: 24, shiftSpeed: 1.7, phase: 1.9 },
+      { x: 740, baseX: 740, y: 488, baseY: 488, width: 120, height: 120, dir: "left", shiftAmp: 22, shiftSpeed: 1.5, phase: 3.1 },
+      { x: 1030, baseX: 1030, y: 518, baseY: 518, width: 110, height: 90, dir: "left", shiftAmp: 14, shiftSpeed: 1.3, phase: 4.8 },
     ],
     rails: [
-      { x: 325, y: 425, width: 110, height: 12 },
-      { x: 585, y: 370, width: 130, height: 12 },
-      { x: 885, y: 415, width: 120, height: 12 },
+      { x: 325, baseX: 325, y: 425, baseY: 425, width: 110, height: 12, moveAxis: "x", moveAmp: 30, moveSpeed: 1.6, phase: 0.2 },
+      { x: 585, baseX: 585, y: 370, baseY: 370, width: 130, height: 12, moveAxis: "y", moveAmp: 22, moveSpeed: 1.4, phase: 2.0 },
+      { x: 885, baseX: 885, y: 415, baseY: 415, width: 120, height: 12, moveAxis: "x", moveAmp: 36, moveSpeed: 1.8, phase: 3.6 },
     ],
     obstacles: [
       { x: 495, y: 566, width: 52, height: 42, type: "barrier" },
@@ -382,6 +382,9 @@ function update(dt) {
   }
 
   const level = getCurrentLevel();
+
+  // Animate shifting stage geometry (moving platforms, rails & ramps in Level 2)
+  updateLevelGeometry(level);
 
   // Timer countdown
   game.timeRemaining -= dt;
@@ -710,6 +713,35 @@ function update(dt) {
       const needed = level.targetScore - game.score;
       showTrickBanner(`Need ${needed} more pts to finish!`, "info");
     }
+  }
+}
+
+function updateLevelGeometry(level) {
+  const t = game.elapsedTime;
+  for (const plat of level.platforms) {
+    if (!plat.moveAxis) continue;
+    const offset = Math.sin(t * plat.moveSpeed + (plat.phase || 0)) * plat.moveAmp;
+    if (plat.moveAxis === "y") {
+      plat.y = plat.baseY + offset;
+      plat.height = level.groundY - plat.y;
+    } else if (plat.moveAxis === "x") {
+      plat.x = plat.baseX + offset;
+    }
+  }
+  for (const rail of level.rails) {
+    if (!rail.moveAxis) continue;
+    const offset = Math.sin(t * rail.moveSpeed + (rail.phase || 0)) * rail.moveAmp;
+    if (rail.moveAxis === "x") {
+      rail.x = rail.baseX + offset;
+    } else if (rail.moveAxis === "y") {
+      rail.y = rail.baseY + offset;
+    }
+  }
+  for (const ramp of level.ramps) {
+    if (!ramp.shiftAmp) continue;
+    const offset = Math.sin(t * ramp.shiftSpeed + (ramp.phase || 0)) * ramp.shiftAmp;
+    ramp.y = ramp.baseY + offset;
+    ramp.height = level.groundY - ramp.y;
   }
 }
 
