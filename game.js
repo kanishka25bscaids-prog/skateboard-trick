@@ -205,7 +205,9 @@ const game = {
   timeRemaining: LEVELS[0].timeLimit,
   lives: 3,
   lastTrickName: "",
+  trickFeedbackType: "info", // "success" | "fail" | "info"
   trickMessageTimer: 0,
+  balance: 0, // -1 (left) to +1 (right)
   lastTimestamp: 0,
   deltaTime: 0,
   elapsedTime: 0,
@@ -328,7 +330,9 @@ function startLevel(index) {
   game.timeRemaining = level.timeLimit;
   game.combo = 1;
   game.comboTimer = 0;
+  game.balance = 0;
   game.lastTrickName = "";
+  game.trickFeedbackType = "info";
   game.trickMessageTimer = 0;
 
   player.x = level.spawn.x;
@@ -433,7 +437,7 @@ function update(dt) {
     player.scaleX = 0.86;
     player.scaleY = 1.16;
     spawnDust(player.x + player.width / 2, player.y + player.height, 8, "rgba(255, 209, 102, 0.85)");
-    showTrickBanner("Ollie!");
+    showTrickBanner("Ollie!", "info");
   }
   input.ollieJustPressed = false;
 
@@ -561,7 +565,7 @@ function update(dt) {
       game.comboTimer = 3.5;
       const olliePoints = 100 * game.combo;
       addScore(olliePoints);
-      showTrickBanner(`Ollie Landed! +${olliePoints}`);
+      showTrickBanner(`Ollie Landed! +${olliePoints}`, "success");
     }
   }
   player.wasOnGround = player.onGround;
@@ -603,7 +607,7 @@ function update(dt) {
     if (Math.hypot(dx, dy) < 40) {
       item.collected = true;
       addScore(item.points);
-      showTrickBanner(`+${item.points} Star!`);
+      showTrickBanner(`+${item.points} Star!`, "success");
     }
   }
 
@@ -613,11 +617,18 @@ function update(dt) {
   } else {
     for (const obs of level.obstacles) {
       if (rectsOverlap(player, obs)) {
+        const wasDoingTrick = player.isTricking || player.ollieActive;
         game.lives -= 1;
         game.combo = 1;
+        game.comboTimer = 0;
+        player.isTricking = false;
+        player.ollieActive = false;
+        player.activeTrick = null;
+        player.rotation = 0;
         player.invulnerableTimer = 1.4;
         player.vy = -340;
         player.vx = -200 * player.facing;
+        showTrickBanner(wasDoingTrick ? "Bail! Trick Failed" : "Ouch! Lost Combo", "fail");
         if (game.lives <= 0) {
           game.state = GAME_STATES.GAME_OVER;
           return;
@@ -626,6 +637,13 @@ function update(dt) {
       }
     }
   }
+
+  // Live balance meter calculation
+  const targetBalance = player.onGround
+    ? (player.vx / PHYSICS.maxSpeedX) * 0.25
+    : Math.sin(game.elapsedTime * 7) * 0.45 + (player.vx / PHYSICS.maxSpeedX) * 0.35;
+  game.balance += (targetBalance - game.balance) * Math.min(1, dt * 8);
+  game.balance = Math.max(-1, Math.min(1, game.balance));
 
   // Combo & trick message timers
   if (game.comboTimer > 0) {
@@ -655,19 +673,21 @@ function startTrick(name, points) {
   player.isTricking = true;
   player.activeTrick = name;
   player.trickTimer = 0.48;
+  player.trickDuration = 0.48;
   game.combo = Math.min(5, game.combo + 1);
   game.comboTimer = 3.5;
   addScore(points * game.combo);
-  showTrickBanner(`${name}! x${game.combo}`);
+  showTrickBanner(`${name}! +${points * game.combo}`, "success");
 }
 
 function addScore(points) {
   game.score += points;
 }
 
-function showTrickBanner(text) {
+function showTrickBanner(text, type = "info") {
   game.lastTrickName = text;
-  game.trickMessageTimer = 1.4;
+  game.trickFeedbackType = type;
+  game.trickMessageTimer = 1.5;
 }
 
 function rectsOverlap(a, b) {
@@ -1242,32 +1262,98 @@ function drawPlayer() {
 }
 
 function drawHUD(level) {
-  ctx.fillStyle = "rgba(10, 15, 30, 0.62)";
-  ctx.fillRect(16, 14, CANVAS_WIDTH - 32, 52);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  // Top HUD panel
+  ctx.fillStyle = "rgba(9, 14, 28, 0.72)";
+  ctx.fillRect(16, 12, CANVAS_WIDTH - 32, 62);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(16, 14, CANVAS_WIDTH - 32, 52);
+  ctx.strokeRect(16, 12, CANVAS_WIDTH - 32, 62);
 
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "bold 20px Segoe UI, sans-serif";
-  ctx.fillText(`Level ${level.id}: ${level.name}`, 32, 47);
+  // Left: Level & Score
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "bold 12px Segoe UI, sans-serif";
+  ctx.fillText(`LEVEL ${level.id} — ${level.name.toUpperCase()}`, 32, 32);
 
-  ctx.textAlign = "center";
   ctx.fillStyle = "#ffd166";
-  ctx.fillText(`Score: ${game.score}`, CANVAS_WIDTH / 2 - 80, 47);
-  ctx.fillStyle = "#38bdf8";
-  ctx.fillText(`Combo: x${game.combo}`, CANVAS_WIDTH / 2 + 80, 47);
+  ctx.font = "bold 24px Segoe UI, sans-serif";
+  ctx.fillText(`SCORE: ${game.score}`, 32, 60);
 
+  // Center-Left: Combo multiplier + decay bar
+  const comboX = CANVAS_WIDTH / 2 - 150;
+  ctx.textAlign = "center";
+  ctx.fillStyle = game.combo > 1 ? "#38bdf8" : "#94a3b8";
+  ctx.font = "bold 13px Segoe UI, sans-serif";
+  ctx.fillText("COMBO", comboX, 31);
+  ctx.font = "bold 22px Segoe UI, sans-serif";
+  ctx.fillText(`x${game.combo}`, comboX, 56);
+
+  if (game.combo > 1 && game.comboTimer > 0) {
+    const pct = Math.max(0, Math.min(1, game.comboTimer / 3.5));
+    ctx.fillStyle = "rgba(255,255,255,0.15)";
+    ctx.fillRect(comboX - 42, 62, 84, 5);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(comboX - 42, 62, 84 * pct, 5);
+  }
+
+  // Center-Right: Balance indicator meter
+  const balX = CANVAS_WIDTH / 2 + 70;
+  const balW = 160;
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "bold 12px Segoe UI, sans-serif";
+  ctx.fillText("BALANCE", balX, 31);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.fillRect(balX - balW / 2, 40, balW, 12);
+  // Center safe zone tick
+  ctx.fillStyle = "rgba(74, 222, 128, 0.45)";
+  ctx.fillRect(balX - 18, 40, 36, 12);
+  // Marker
+  const markerX = balX + game.balance * (balW / 2 - 6);
+  const absBal = Math.abs(game.balance);
+  ctx.fillStyle = absBal < 0.35 ? "#4ade80" : absBal < 0.7 ? "#ffd166" : "#f87171";
+  ctx.fillRect(markerX - 5, 37, 10, 18);
+
+  // Right: Timer & Lives
   ctx.textAlign = "right";
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillText(`Lives: ${game.lives}   Time: ${Math.ceil(game.timeRemaining)}s`, CANVAS_WIDTH - 32, 47);
+  const timeSec = Math.ceil(game.timeRemaining);
+  ctx.fillStyle = timeSec <= 15 ? "#f87171" : "#f8fafc";
+  ctx.font = "bold 22px Segoe UI, sans-serif";
+  ctx.fillText(`${timeSec}s`, CANVAS_WIDTH - 32, 40);
+
+  ctx.fillStyle = "#f43f5e";
+  ctx.font = "bold 16px Segoe UI, sans-serif";
+  const hearts = "♥ ".repeat(Math.max(0, game.lives)).trim();
+  ctx.fillText(hearts || "—", CANVAS_WIDTH - 32, 62);
   ctx.textAlign = "left";
 
+  // Active trick / feedback pill banner
   if (game.trickMessageTimer > 0 && game.lastTrickName) {
+    const colorMap = {
+      success: { bg: "rgba(20, 83, 45, 0.9)", border: "#4ade80", text: "#bbf7d0" },
+      fail: { bg: "rgba(127, 29, 29, 0.92)", border: "#f87171", text: "#fecaca" },
+      info: { bg: "rgba(30, 58, 138, 0.88)", border: "#ffd166", text: "#fef08a" },
+    };
+    const palette = colorMap[game.trickFeedbackType] || colorMap.info;
+
+    ctx.font = "bold 22px Segoe UI, sans-serif";
+    const textW = ctx.measureText(game.lastTrickName).width;
+    const pillW = textW + 44;
+    const pillH = 42;
+    const pillX = CANVAS_WIDTH / 2 - pillW / 2;
+    const pillY = 92;
+
+    ctx.fillStyle = palette.bg;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 21);
+    ctx.fill();
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
     ctx.textAlign = "center";
-    ctx.font = "bold 30px Segoe UI, sans-serif";
-    ctx.fillStyle = "#ffd166";
-    ctx.fillText(game.lastTrickName, CANVAS_WIDTH / 2, 112);
+    ctx.fillStyle = palette.text;
+    ctx.fillText(game.lastTrickName, CANVAS_WIDTH / 2, pillY + 28);
     ctx.textAlign = "left";
   }
 }
