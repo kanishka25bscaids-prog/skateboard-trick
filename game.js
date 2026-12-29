@@ -212,6 +212,7 @@ const game = {
   trickMessageTimer: 0,
   balance: 0, // -1 (left) to +1 (right)
   stability: 100, // 0 to 100% balance health
+  failReason: "", // "time" | "lives" | "balance"
   lastTimestamp: 0,
   deltaTime: 0,
   elapsedTime: 0,
@@ -345,6 +346,7 @@ function startLevel(index) {
   game.chainPoints = 0;
   game.balance = 0;
   game.stability = 100;
+  game.failReason = "";
   game.lastTrickName = "";
   game.trickFeedbackType = "info";
   game.trickMessageTimer = 0;
@@ -396,6 +398,7 @@ function update(dt) {
   game.timeRemaining -= dt;
   if (game.timeRemaining <= 0) {
     game.timeRemaining = 0;
+    game.failReason = "time";
     game.state = GAME_STATES.GAME_OVER;
     return;
   }
@@ -694,6 +697,7 @@ function update(dt) {
         player.vy = -340;
         player.vx = -200 * player.facing;
         if (game.lives <= 0) {
+          game.failReason = "lives";
           game.state = GAME_STATES.GAME_OVER;
           return;
         }
@@ -722,6 +726,7 @@ function update(dt) {
 
   // Lose condition if balance stability is completely depleted
   if (game.stability <= 0) {
+    game.failReason = "balance";
     game.state = GAME_STATES.GAME_OVER;
     return;
   }
@@ -865,7 +870,17 @@ function render() {
       "CONTINUE"
     );
   } else if (game.state === GAME_STATES.GAME_OVER) {
-    drawOverlay("GAME OVER", `Final Score: ${game.score} / ${level.targetScore}`, "#f87171", "RETRY");
+    const title =
+      game.failReason === "time"
+        ? "TIME'S UP!"
+        : game.failReason === "balance"
+          ? "WIPED OUT!"
+          : "GAME OVER";
+    const sub =
+      game.failReason === "time"
+        ? `Clock expired — Score: ${game.score} / ${level.targetScore}`
+        : `Final Score: ${game.score} / ${level.targetScore}`;
+    drawOverlay(title, sub, "#f87171", "RETRY");
   } else if (game.state === GAME_STATES.VICTORY) {
     drawOverlay(
       "ALL LEVELS CLEARED!",
@@ -1471,17 +1486,24 @@ function drawHUD(level) {
   ctx.fillStyle = absBal < 0.35 ? "#4ade80" : absBal < 0.7 ? "#ffd166" : "#f87171";
   ctx.fillRect(markerX - 5, 37, 10, 18);
 
-  // Right: Timer & Lives
+  // Right: Countdown Timer (with bar) & Lives
   ctx.textAlign = "right";
   const timeSec = Math.ceil(game.timeRemaining);
-  ctx.fillStyle = timeSec <= 15 ? "#f87171" : "#f8fafc";
+  const timePct = Math.max(0, Math.min(1, game.timeRemaining / level.timeLimit));
+  const timerColor = timeSec <= 10 ? "#f87171" : timeSec <= 25 ? "#ffd166" : "#f8fafc";
+  ctx.fillStyle = timerColor;
   ctx.font = "bold 22px Segoe UI, sans-serif";
-  ctx.fillText(`${timeSec}s`, CANVAS_WIDTH - 32, 40);
+  ctx.fillText(`TIME ${timeSec}s`, CANVAS_WIDTH - 32, 36);
+
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillRect(CANVAS_WIDTH - 142, 41, 110, 6);
+  ctx.fillStyle = timerColor;
+  ctx.fillRect(CANVAS_WIDTH - 142, 41, 110 * timePct, 6);
 
   ctx.fillStyle = "#f43f5e";
-  ctx.font = "bold 16px Segoe UI, sans-serif";
+  ctx.font = "bold 15px Segoe UI, sans-serif";
   const hearts = "♥ ".repeat(Math.max(0, game.lives)).trim();
-  ctx.fillText(hearts || "—", CANVAS_WIDTH - 32, 62);
+  ctx.fillText(hearts || "—", CANVAS_WIDTH - 32, 65);
   ctx.textAlign = "left";
 
   // Visual warning when balance becomes unstable
