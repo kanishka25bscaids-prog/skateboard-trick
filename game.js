@@ -532,29 +532,36 @@ function update(dt) {
     player.isTricking = false;
   }
 
-  // Elevated platform top landings
+  // Elevated platform top landings (carries player with moving platforms)
   for (const plat of level.platforms) {
     const withinX = player.x + player.width - 8 > plat.x && player.x + 8 < plat.x + plat.width;
-    const landing = player.vy >= 0 && prevBottom <= plat.y + 16 && player.y + player.height >= plat.y;
+    const landing =
+      player.vy >= 0 && prevBottom <= plat.y + 22 && player.y + player.height >= plat.y - 4;
     if (withinX && landing) {
       player.y = plat.y - player.height;
       player.vy = 0;
       player.onGround = true;
+      if (plat.dx) {
+        player.x += plat.dx;
+      }
       player.rotation = 0;
       player.isTricking = false;
     }
   }
 
-  // Rail grinding / landing
+  // Rail grinding / landing (carries player with moving rails)
   for (const rail of level.rails) {
     const withinX = player.x + player.width - 6 > rail.x && player.x + 6 < rail.x + rail.width;
     const fallingOntoRail =
-      player.vy >= 0 && prevBottom <= rail.y + 14 && player.y + player.height >= rail.y;
+      player.vy >= 0 && prevBottom <= rail.y + 18 && player.y + player.height >= rail.y - 2;
 
     if (withinX && fallingOntoRail) {
       player.y = rail.y - player.height;
       player.vy = 0;
       player.onGround = true;
+      if (rail.dx) {
+        player.x += rail.dx;
+      }
       addScore(Math.round(90 * dt));
     }
   }
@@ -740,20 +747,26 @@ function update(dt) {
 function updateLevelGeometry(level) {
   const t = game.elapsedTime;
   for (const plat of level.platforms) {
+    plat.dx = 0;
     if (!plat.moveAxis) continue;
     const offset = Math.sin(t * plat.moveSpeed + (plat.phase || 0)) * plat.moveAmp;
     if (plat.moveAxis === "y") {
       plat.y = plat.baseY + offset;
       plat.height = level.groundY - plat.y;
     } else if (plat.moveAxis === "x") {
-      plat.x = plat.baseX + offset;
+      const nextX = plat.baseX + offset;
+      plat.dx = nextX - plat.x;
+      plat.x = nextX;
     }
   }
   for (const rail of level.rails) {
+    rail.dx = 0;
     if (!rail.moveAxis) continue;
     const offset = Math.sin(t * rail.moveSpeed + (rail.phase || 0)) * rail.moveAmp;
     if (rail.moveAxis === "x") {
-      rail.x = rail.baseX + offset;
+      const nextX = rail.baseX + offset;
+      rail.dx = nextX - rail.x;
+      rail.x = nextX;
     } else if (rail.moveAxis === "y") {
       rail.y = rail.baseY + offset;
     }
