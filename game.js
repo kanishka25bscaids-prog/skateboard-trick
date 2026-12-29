@@ -609,14 +609,21 @@ function update(dt) {
         game.stability = Math.max(0, game.stability - 28);
         resetCombo(`Sloppy Landing! Balance -28% (${Math.round(game.stability)}%)`);
       } else {
+        const cleanLanding = Math.abs(game.balance) < 0.35;
         game.consecutiveTricks += game.trickChain.length;
         game.combo = Math.min(8, game.combo + game.trickChain.length);
         game.comboTimer = 4.0;
-        game.stability = Math.min(100, game.stability + 8);
-        const awarded = game.chainPoints * game.combo;
+        game.stability = Math.min(100, game.stability + (cleanLanding ? 14 : 6));
+        const cleanBonus = cleanLanding ? 50 * game.combo : 0;
+        const awarded = game.chainPoints * game.combo + cleanBonus;
         addScore(awarded);
         const label = game.trickChain.join(" + ");
-        showTrickBanner(`${label}! +${awarded} (${game.consecutiveTricks} Streak)`, "success");
+        showTrickBanner(
+          cleanLanding
+            ? `CLEAN! ${label} +${awarded} (${game.consecutiveTricks} Streak)`
+            : `${label}! +${awarded} (${game.consecutiveTricks} Streak)`,
+          "success"
+        );
       }
       game.trickChain = [];
       game.chainPoints = 0;
@@ -696,17 +703,21 @@ function update(dt) {
   }
 
   // Live balance meter calculation (strictly clamped to [-1, 1])
-  const chainWobble = game.trickChain.length * 0.16;
+  // Scales with trick chain length, consecutive streak, and level difficulty
+  const diffMult = level.id === 2 ? 1.35 : 1.0;
+  const streakPressure = Math.min(0.32, game.consecutiveTricks * 0.04);
+  const chainWobble = game.trickChain.length * 0.18 + streakPressure;
   const targetBalance = player.onGround
-    ? (player.vx / PHYSICS.maxSpeedX) * 0.22
-    : Math.sin(game.elapsedTime * (6 + game.trickChain.length * 2.5)) * (0.35 + chainWobble) +
-      (player.vx / PHYSICS.maxSpeedX) * 0.28;
-  game.balance += (targetBalance - game.balance) * Math.min(1, dt * 8);
+    ? (player.vx / PHYSICS.maxSpeedX) * 0.28 * diffMult
+    : (Math.sin(game.elapsedTime * (6.5 + game.trickChain.length * 2.8) * diffMult) * (0.38 + chainWobble) +
+        (player.vx / PHYSICS.maxSpeedX) * 0.3) *
+      diffMult;
+  game.balance += (targetBalance - game.balance) * Math.min(1, dt * 8.5);
   game.balance = Math.max(-1, Math.min(1, game.balance));
 
   // Slowly restore stability while cruising cleanly on the ground
-  if (player.onGround && game.stability < 100) {
-    game.stability = Math.min(100, game.stability + dt * 6);
+  if (player.onGround && game.stability < 100 && Math.abs(game.balance) < 0.5) {
+    game.stability = Math.min(100, game.stability + dt * 5);
   }
 
   // Lose condition if balance stability is completely depleted
@@ -1472,6 +1483,21 @@ function drawHUD(level) {
   const hearts = "♥ ".repeat(Math.max(0, game.lives)).trim();
   ctx.fillText(hearts || "—", CANVAS_WIDTH - 32, 62);
   ctx.textAlign = "left";
+
+  // Visual warning when balance becomes unstable
+  const unstable = Math.abs(game.balance) > 0.72 || game.stability < 35;
+  if (unstable && game.state === GAME_STATES.PLAYING) {
+    const pulse = 0.22 + Math.sin(game.elapsedTime * 14) * 0.12;
+    ctx.strokeStyle = `rgba(248, 113, 113, ${pulse})`;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, CANVAS_WIDTH - 14, CANVAS_HEIGHT - 14);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f87171";
+    ctx.font = "bold 14px Segoe UI, sans-serif";
+    ctx.fillText("⚠ UNSTABLE!", balX, 68);
+    ctx.textAlign = "left";
+  }
 
   // Active trick / feedback pill banner
   if (game.trickMessageTimer > 0 && game.lastTrickName) {
