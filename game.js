@@ -284,6 +284,9 @@ function onKeyDown(e) {
   }
   if (code === "KeyJ") input.trickSpin = true;
   if (code === "KeyK") input.trickFlip = true;
+  if (code === "KeyL") input.trickHeel = true;
+  if (code === "KeyI") input.trickGrab = true;
+  if (code === "KeyU") input.trickBackflip = true;
 
   if (code === "Enter" && game.state === GAME_STATES.MENU) {
     startLevel(0);
@@ -303,6 +306,9 @@ function onKeyUp(e) {
   if (code === "KeyW" || code === "ArrowUp" || code === "Space") input.jump = false;
   if (code === "KeyJ") input.trickSpin = false;
   if (code === "KeyK") input.trickFlip = false;
+  if (code === "KeyL") input.trickHeel = false;
+  if (code === "KeyI") input.trickGrab = false;
+  if (code === "KeyU") input.trickBackflip = false;
 }
 
 window.addEventListener("keydown", onKeyDown);
@@ -458,21 +464,36 @@ function update(dt) {
   const canChainTrick =
     !player.onGround && (!player.isTricking || player.activeTrick === "Ollie");
   if (canChainTrick) {
-    if (input.trickSpin) {
-      startTrick("360 Spin", 150);
+    if (input.trickBackflip) {
+      startTrick("Backflip", 350, 0.52);
+    } else if (input.trickGrab) {
+      startTrick("Indy Grab", 260, 0.44);
+    } else if (input.trickHeel) {
+      startTrick("Heelflip", 220, 0.4);
     } else if (input.trickFlip) {
-      startTrick("Kickflip", 200);
+      startTrick("Kickflip", 200, 0.4);
+    } else if (input.trickSpin) {
+      startTrick("360 Spin", 150, 0.42);
     }
   }
 
   if (player.isTricking) {
     player.trickTimer -= dt;
+    const progress = Math.max(0, Math.min(1, 1 - player.trickTimer / Math.max(0.01, player.trickDuration)));
     if (player.activeTrick === "Ollie") {
       // Smooth ollie rotation: nose pops up, then levels out in mid-air
-      const progress = Math.max(0, Math.min(1, 1 - player.trickTimer / player.trickDuration));
       player.rotation = -Math.sin(progress * Math.PI) * 0.58 * player.facing;
+    } else if (player.activeTrick === "Kickflip") {
+      player.rotation = progress * Math.PI * 2 * player.facing;
+    } else if (player.activeTrick === "Heelflip") {
+      player.rotation = -progress * Math.PI * 2 * player.facing;
+    } else if (player.activeTrick === "Indy Grab") {
+      player.rotation = Math.sin(progress * Math.PI) * 0.72 * player.facing;
+    } else if (player.activeTrick === "Backflip") {
+      player.rotation = -progress * Math.PI * 2 * player.facing;
     } else {
-      player.rotation += dt * 12 * player.facing;
+      // 360 Spin
+      player.rotation = progress * Math.PI * 2 * player.facing;
     }
     if (player.trickTimer <= 0) {
       player.isTricking = false;
@@ -745,15 +766,15 @@ function updateLevelGeometry(level) {
   }
 }
 
-function startTrick(name, points) {
+function startTrick(name, points, duration = 0.42) {
   player.isTricking = true;
   player.activeTrick = name;
-  player.trickTimer = 0.42;
-  player.trickDuration = 0.42;
+  player.trickTimer = duration;
+  player.trickDuration = duration;
   game.trickChain.push(name);
   game.chainPoints += points;
   game.comboTimer = 4.0;
-  showTrickBanner(game.trickChain.join(" + "), "info");
+  showTrickBanner(`${game.trickChain.join(" + ")} (+${points})`, "info");
 }
 
 function resetCombo(message) {
