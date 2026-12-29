@@ -678,6 +678,12 @@ function update(dt) {
     game.stability = Math.min(100, game.stability + dt * 6);
   }
 
+  // Lose condition if balance stability is completely depleted
+  if (game.stability <= 0) {
+    game.state = GAME_STATES.GAME_OVER;
+    return;
+  }
+
   // Combo & trick message timers
   if (game.comboTimer > 0) {
     game.comboTimer -= dt;
@@ -692,12 +698,17 @@ function update(dt) {
     game.highScore = game.score;
   }
 
-  // Finish line check
+  // Finish line check (requires meeting level score objective)
   if (player.x + player.width >= level.finishX) {
-    if (game.currentLevelIndex < LEVELS.length - 1) {
-      game.state = GAME_STATES.LEVEL_COMPLETE;
-    } else {
-      game.state = GAME_STATES.VICTORY;
+    if (game.score >= level.targetScore) {
+      if (game.currentLevelIndex < LEVELS.length - 1) {
+        game.state = GAME_STATES.LEVEL_COMPLETE;
+      } else {
+        game.state = GAME_STATES.VICTORY;
+      }
+    } else if (game.trickMessageTimer <= 0) {
+      const needed = level.targetScore - game.score;
+      showTrickBanner(`Need ${needed} more pts to finish!`, "info");
     }
   }
 }
@@ -764,24 +775,26 @@ function render() {
   drawPlayer();
   drawHUD(level);
 
-  // State overlays
+  // State overlays with clickable buttons
   if (game.state === GAME_STATES.MENU) {
-    drawOverlay("SKATEBOARD TRIK", "Press ENTER to Ride  |  2 Skatepark Levels", "#ffd166");
+    drawOverlay("SKATEBOARD TRIK", "Reach the target score & cross the finish flag", "#ffd166", "START LEVEL 1");
   } else if (game.state === GAME_STATES.PAUSED) {
     drawOverlay("PAUSED", "Press P to Resume  |  Press R to Restart", "#ffffff");
   } else if (game.state === GAME_STATES.LEVEL_COMPLETE) {
     drawOverlay(
       `LEVEL ${level.id} COMPLETE!`,
-      `Score: ${game.score}  —  Press ENTER for Level ${level.id + 1}`,
-      "#4ade80"
+      `Score: ${game.score} / ${level.targetScore}  |  Streak Best: ${game.consecutiveTricks}`,
+      "#4ade80",
+      "CONTINUE"
     );
   } else if (game.state === GAME_STATES.GAME_OVER) {
-    drawOverlay("GAME OVER", `Final Score: ${game.score}  —  Press R to Restart`, "#f87171");
+    drawOverlay("GAME OVER", `Final Score: ${game.score} / ${level.targetScore}`, "#f87171", "RETRY");
   } else if (game.state === GAME_STATES.VICTORY) {
     drawOverlay(
       "ALL LEVELS CLEARED!",
-      `Final Score: ${game.score}  |  High Score: ${game.highScore}  —  Press R to Play Again`,
-      "#ffd166"
+      `Final Score: ${game.score}  |  High Score: ${game.highScore}`,
+      "#ffd166",
+      "PLAY AGAIN"
     );
   }
 }
@@ -1329,15 +1342,22 @@ function drawHUD(level) {
   ctx.lineWidth = 1.5;
   ctx.strokeRect(16, 12, CANVAS_WIDTH - 32, 62);
 
-  // Left: Level & Score
+  // Left: Level & Score Objective
+  const goalMet = game.score >= level.targetScore;
   ctx.textAlign = "left";
-  ctx.fillStyle = "#94a3b8";
+  ctx.fillStyle = goalMet ? "#4ade80" : "#94a3b8";
   ctx.font = "bold 12px Segoe UI, sans-serif";
-  ctx.fillText(`LEVEL ${level.id} — ${level.name.toUpperCase()}`, 32, 32);
+  ctx.fillText(
+    goalMet
+      ? `LEVEL ${level.id} — GOAL MET! HEAD TO FINISH`
+      : `LEVEL ${level.id} — GOAL: ${level.targetScore} PTS`,
+    32,
+    31
+  );
 
-  ctx.fillStyle = "#ffd166";
-  ctx.font = "bold 24px Segoe UI, sans-serif";
-  ctx.fillText(`SCORE: ${game.score}`, 32, 60);
+  ctx.fillStyle = goalMet ? "#4ade80" : "#ffd166";
+  ctx.font = "bold 23px Segoe UI, sans-serif";
+  ctx.fillText(`SCORE: ${game.score} / ${level.targetScore}`, 32, 59);
 
   // Center-Left: Combo multiplier + decay bar + streak
   const comboX = CANVAS_WIDTH / 2 - 150;
@@ -1418,20 +1438,67 @@ function drawHUD(level) {
   }
 }
 
-function drawOverlay(title, subtitle, accentColor) {
-  ctx.fillStyle = "rgba(9, 14, 28, 0.72)";
+const overlayButton = {
+  x: CANVAS_WIDTH / 2 - 120,
+  y: CANVAS_HEIGHT / 2 + 72,
+  width: 240,
+  height: 54,
+  visible: false,
+};
+
+function drawOverlay(title, subtitle, accentColor, buttonLabel) {
+  ctx.fillStyle = "rgba(9, 14, 28, 0.76)";
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   ctx.textAlign = "center";
   ctx.fillStyle = accentColor;
   ctx.font = "bold 64px Segoe UI, sans-serif";
-  ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 18);
+  ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 22);
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "24px Segoe UI, sans-serif";
-  ctx.fillText(subtitle, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 34);
+  ctx.fillText(subtitle, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 30);
+
+  if (buttonLabel) {
+    overlayButton.visible = true;
+    ctx.fillStyle = accentColor;
+    ctx.beginPath();
+    ctx.roundRect(overlayButton.x, overlayButton.y, overlayButton.width, overlayButton.height, 27);
+    ctx.fill();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "bold 20px Segoe UI, sans-serif";
+    ctx.fillText(buttonLabel, CANVAS_WIDTH / 2, overlayButton.y + 34);
+  } else {
+    overlayButton.visible = false;
+  }
   ctx.textAlign = "left";
 }
+
+canvas.addEventListener("click", (e) => {
+  if (!overlayButton.visible) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = CANVAS_WIDTH / rect.width;
+  const scaleY = CANVAS_HEIGHT / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  const inside =
+    mx >= overlayButton.x &&
+    mx <= overlayButton.x + overlayButton.width &&
+    my >= overlayButton.y &&
+    my <= overlayButton.y + overlayButton.height;
+
+  if (!inside) return;
+
+  if (game.state === GAME_STATES.MENU) {
+    startLevel(0);
+  } else if (game.state === GAME_STATES.LEVEL_COMPLETE) {
+    startLevel(game.currentLevelIndex + 1);
+  } else if (game.state === GAME_STATES.GAME_OVER || game.state === GAME_STATES.VICTORY) {
+    restartGame();
+  }
+});
 
 // ---------------------------------------------------------------------------
 // 8. Main Game Loop Initialization
