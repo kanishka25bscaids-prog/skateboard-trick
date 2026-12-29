@@ -205,6 +205,8 @@ const game = {
   consecutiveTricks: 0,
   trickChain: [],
   chainPoints: 0,
+  achievement: "",
+  achievementTimer: 0,
   timeRemaining: LEVELS[0].timeLimit,
   lives: 3,
   lastTrickName: "",
@@ -344,6 +346,8 @@ function startLevel(index) {
   game.consecutiveTricks = 0;
   game.trickChain = [];
   game.chainPoints = 0;
+  game.achievement = "";
+  game.achievementTimer = 0;
   game.balance = 0;
   game.stability = 100;
   game.failReason = "";
@@ -612,20 +616,46 @@ function update(dt) {
         game.stability = Math.max(0, game.stability - 28);
         resetCombo(`Sloppy Landing! Balance -28% (${Math.round(game.stability)}%)`);
       } else {
-        const cleanLanding = Math.abs(game.balance) < 0.35;
-        game.consecutiveTricks += game.trickChain.length;
-        game.combo = Math.min(8, game.combo + game.trickChain.length);
-        game.comboTimer = 4.0;
-        game.stability = Math.min(100, game.stability + (cleanLanding ? 14 : 6));
-        const cleanBonus = cleanLanding ? 50 * game.combo : 0;
-        const awarded = game.chainPoints * game.combo + cleanBonus;
+        const cleanLanding = Math.abs(game.balance) < 0.55;
+        const perfectLanding = Math.abs(game.balance) < 0.3;
+        const chainLen = game.trickChain.length;
+
+        if (cleanLanding) {
+          game.consecutiveTricks += chainLen;
+          game.combo = Math.min(10, game.combo + chainLen);
+          game.comboTimer = 4.5;
+          game.stability = Math.min(100, game.stability + (perfectLanding ? 15 : 8));
+        } else {
+          // Non-clean landing resets combo multiplier
+          game.combo = 1;
+          game.comboTimer = 0;
+          game.consecutiveTricks = 0;
+        }
+
+        const seqBonus = chainLen >= 3 ? chainLen * 120 : 0;
+        const cleanBonus = perfectLanding ? 75 * game.combo : cleanLanding ? 35 * game.combo : 0;
+        const awarded = game.chainPoints * game.combo + seqBonus + cleanBonus;
         addScore(awarded);
+
+        // Unlock combo achievements
+        if (chainLen >= 5) {
+          unlockAchievement("🏆 PENTA FLOW!");
+        } else if (chainLen === 4) {
+          unlockAchievement("⚡ QUAD MASTER!");
+        } else if (chainLen === 3) {
+          unlockAchievement("🔥 TRIPLE COMBO!");
+        } else if (game.consecutiveTricks >= 10) {
+          unlockAchievement("👑 SKATE LEGEND!");
+        }
+
         const label = game.trickChain.join(" + ");
         showTrickBanner(
-          cleanLanding
-            ? `CLEAN! ${label} +${awarded} (${game.consecutiveTricks} Streak)`
-            : `${label}! +${awarded} (${game.consecutiveTricks} Streak)`,
-          "success"
+          perfectLanding
+            ? `PERFECT! ${label} +${awarded} (${game.consecutiveTricks} Streak)`
+            : cleanLanding
+              ? `CLEAN! ${label} +${awarded} (${game.consecutiveTricks} Streak)`
+              : `Sketchy! ${label} +${awarded} (Combo Reset)`,
+          cleanLanding ? "success" : "info"
         );
       }
       game.trickChain = [];
@@ -739,6 +769,9 @@ function update(dt) {
   if (game.trickMessageTimer > 0) {
     game.trickMessageTimer -= dt;
   }
+  if (game.achievementTimer > 0) {
+    game.achievementTimer -= dt;
+  }
 
   // High score update
   if (game.score > game.highScore) {
@@ -825,6 +858,11 @@ function showTrickBanner(text, type = "info") {
   game.lastTrickName = text;
   game.trickFeedbackType = type;
   game.trickMessageTimer = 1.5;
+}
+
+function unlockAchievement(text) {
+  game.achievement = text;
+  game.achievementTimer = 2.6;
 }
 
 function rectsOverlap(a, b) {
@@ -1518,6 +1556,26 @@ function drawHUD(level) {
     ctx.fillStyle = "#f87171";
     ctx.font = "bold 14px Segoe UI, sans-serif";
     ctx.fillText("⚠ UNSTABLE!", balX, 68);
+    ctx.textAlign = "left";
+  }
+
+  // Combo achievement badge on HUD
+  if (game.achievementTimer > 0 && game.achievement) {
+    ctx.font = "bold 16px Segoe UI, sans-serif";
+    const aw = ctx.measureText(game.achievement).width + 28;
+    const ax = CANVAS_WIDTH / 2 - aw / 2;
+    const ay = 142;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.beginPath();
+    ctx.roundRect(ax, ay, aw, 30, 15);
+    ctx.fill();
+    ctx.strokeStyle = "#ffd166";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(game.achievement, CANVAS_WIDTH / 2, ay + 20);
     ctx.textAlign = "left";
   }
 
