@@ -1,7 +1,7 @@
 /**
  * Skateboard Trik — HTML5 Canvas Game Engine
- * Resolution: 1280 x 720
- * Structure: Ready for two playable levels
+ * Resolution: 1280 x 720 (Single-Screen 2D Skatepark Layout)
+ * Structure: Two playable levels with rich sports-themed visuals
  */
 
 "use strict";
@@ -23,104 +23,155 @@ const GAME_STATES = {
 
 const PHYSICS = {
   gravity: 1650,          // px/s^2
-  moveAccel: 2100,        // px/s^2
+  moveAccel: 2200,        // px/s^2
   maxSpeedX: 460,         // px/s
-  groundFriction: 0.88,
+  groundFriction: 0.87,
   airDrag: 0.985,
-  jumpVelocity: -680,     // px/s (ollie impulse)
+  jumpVelocity: -690,     // px/s (ollie impulse)
   coyoteTime: 0.12,       // s
 };
 
 // ---------------------------------------------------------------------------
-// 2. Two-Level Data Structure
+// 2. Two-Level Single-Screen Skatepark Data
 // ---------------------------------------------------------------------------
 const LEVELS = [
   {
     id: 1,
     name: "Sunset Skatepark",
     theme: {
-      skyTop: "#1f2b5e",
-      skyBottom: "#ff8c5a",
-      ground: "#2f3542",
+      skyTop: "#132146",
+      skyMid: "#364680",
+      skyBottom: "#ff7e5f",
+      sunColor: "#ffe082",
+      sunGlow: "rgba(255, 214, 102, 0.32)",
+      cloudColor: "rgba(255, 236, 210, 0.25)",
+      cityFar: "#1e2d54",
+      cityNear: "#15203d",
+      windowLit: "#ffd166",
+      windowDim: "#263864",
+      groundTop: "#4b5563",
+      groundBody: "#2d3542",
       stripe: "#ffd166",
       accent: "#ff6b35",
+      accentAlt: "#06d6a0",
+      banner: "#ef476f",
+      treeLeaf: "#2a9d8f",
+      treeTrunk: "#5c4033",
     },
-    worldWidth: 3200,
-    groundY: 600,
+    groundY: 608,
     targetScore: 1000,
-    timeLimit: 90,
-    spawn: { x: 140, y: 540 },
-    finishX: 2980,
+    timeLimit: 75,
+    spawn: { x: 86, y: 540 },
+    finishX: 1170,
+    platforms: [
+      { x: 350, y: 495, width: 170, height: 113, color: "#3b475c" },
+      { x: 760, y: 465, width: 190, height: 143, color: "#3b475c" },
+    ],
     ramps: [
-      { x: 520, y: 540, width: 160, height: 60 },
-      { x: 1180, y: 520, width: 190, height: 80 },
-      { x: 2050, y: 530, width: 180, height: 70 },
+      { x: 210, y: 528, width: 140, height: 80, dir: "right" },
+      { x: 520, y: 518, width: 130, height: 90, dir: "left" },
+      { x: 950, y: 508, width: 140, height: 100, dir: "left" },
     ],
     rails: [
-      { x: 820, y: 500, width: 220, height: 14 },
-      { x: 1580, y: 460, width: 260, height: 14 },
-      { x: 2420, y: 480, width: 240, height: 14 },
+      { x: 375, y: 445, width: 120, height: 12 },
+      { x: 590, y: 515, width: 140, height: 12 },
+      { x: 785, y: 410, width: 140, height: 12 },
     ],
     obstacles: [
-      { x: 400, y: 562, width: 34, height: 38, type: "cone" },
-      { x: 1060, y: 562, width: 34, height: 38, type: "cone" },
-      { x: 1900, y: 556, width: 64, height: 44, type: "barrier" },
+      { x: 655, y: 570, width: 32, height: 38, type: "cone" },
+      { x: 1045, y: 566, width: 56, height: 42, type: "barrier" },
     ],
     collectibles: [
-      { x: 600, y: 410, points: 100, collected: false },
-      { x: 930, y: 440, points: 100, collected: false },
-      { x: 1275, y: 390, points: 100, collected: false },
-      { x: 1710, y: 400, points: 100, collected: false },
-      { x: 2140, y: 400, points: 100, collected: false },
-      { x: 2540, y: 420, points: 100, collected: false },
+      { x: 295, y: 455, points: 100, collected: false },
+      { x: 435, y: 390, points: 100, collected: false },
+      { x: 660, y: 455, points: 100, collected: false },
+      { x: 855, y: 355, points: 100, collected: false },
+      { x: 1015, y: 440, points: 100, collected: false },
     ],
   },
   {
     id: 2,
-    name: "Downtown Rooftops",
+    name: "Downtown Rooftop Arena",
     theme: {
-      skyTop: "#0f172a",
-      skyBottom: "#2563eb",
-      ground: "#1e293b",
+      skyTop: "#091124",
+      skyMid: "#13294b",
+      skyBottom: "#0096c7",
+      sunColor: "#caf0f8",
+      sunGlow: "rgba(56, 189, 248, 0.28)",
+      cloudColor: "rgba(144, 224, 239, 0.16)",
+      cityFar: "#10203b",
+      cityNear: "#0b1629",
+      windowLit: "#38bdf8",
+      windowDim: "#1a2e4c",
+      groundTop: "#334155",
+      groundBody: "#1e293b",
       stripe: "#38bdf8",
       accent: "#f43f5e",
+      accentAlt: "#a3e635",
+      banner: "#f59e0b",
+      treeLeaf: "#10b981",
+      treeTrunk: "#3f3f46",
     },
-    worldWidth: 3800,
-    groundY: 600,
-    targetScore: 2200,
-    timeLimit: 105,
-    spawn: { x: 140, y: 540 },
-    finishX: 3560,
+    groundY: 608,
+    targetScore: 1800,
+    timeLimit: 85,
+    spawn: { x: 86, y: 540 },
+    finishX: 1170,
+    platforms: [
+      { x: 300, y: 480, width: 160, height: 128, color: "#2c3a4f" },
+      { x: 560, y: 425, width: 180, height: 183, color: "#2c3a4f" },
+      { x: 860, y: 470, width: 170, height: 138, color: "#2c3a4f" },
+    ],
     ramps: [
-      { x: 480, y: 520, width: 170, height: 80 },
-      { x: 1080, y: 500, width: 200, height: 100 },
-      { x: 1920, y: 510, width: 190, height: 90 },
-      { x: 2780, y: 490, width: 210, height: 110 },
+      { x: 180, y: 518, width: 120, height: 90, dir: "right" },
+      { x: 460, y: 498, width: 100, height: 110, dir: "right" },
+      { x: 740, y: 488, width: 120, height: 120, dir: "left" },
+      { x: 1030, y: 518, width: 110, height: 90, dir: "left" },
     ],
     rails: [
-      { x: 740, y: 470, width: 230, height: 14 },
-      { x: 1460, y: 430, width: 280, height: 14 },
-      { x: 2300, y: 440, width: 260, height: 14 },
-      { x: 3120, y: 450, width: 250, height: 14 },
+      { x: 325, y: 425, width: 110, height: 12 },
+      { x: 585, y: 370, width: 130, height: 12 },
+      { x: 885, y: 415, width: 120, height: 12 },
     ],
     obstacles: [
-      { x: 370, y: 556, width: 64, height: 44, type: "barrier" },
-      { x: 990, y: 562, width: 34, height: 38, type: "cone" },
-      { x: 1800, y: 556, width: 64, height: 44, type: "barrier" },
-      { x: 2660, y: 556, width: 64, height: 44, type: "barrier" },
-      { x: 3020, y: 562, width: 34, height: 38, type: "cone" },
+      { x: 495, y: 566, width: 52, height: 42, type: "barrier" },
+      { x: 790, y: 570, width: 32, height: 38, type: "cone" },
+      { x: 1070, y: 570, width: 32, height: 38, type: "cone" },
     ],
     collectibles: [
-      { x: 565, y: 390, points: 150, collected: false },
-      { x: 855, y: 410, points: 150, collected: false },
-      { x: 1180, y: 360, points: 150, collected: false },
-      { x: 1600, y: 370, points: 150, collected: false },
-      { x: 2015, y: 370, points: 150, collected: false },
-      { x: 2430, y: 380, points: 150, collected: false },
-      { x: 2885, y: 350, points: 150, collected: false },
-      { x: 3245, y: 390, points: 150, collected: false },
+      { x: 250, y: 445, points: 150, collected: false },
+      { x: 380, y: 370, points: 150, collected: false },
+      { x: 650, y: 315, points: 150, collected: false },
+      { x: 810, y: 430, points: 150, collected: false },
+      { x: 945, y: 360, points: 150, collected: false },
+      { x: 1085, y: 455, points: 150, collected: false },
     ],
   },
+];
+
+// Decorative skyline & prop positions (single-screen)
+const FAR_BUILDINGS = [
+  { x: 0, w: 95, h: 210 },
+  { x: 90, w: 120, h: 260 },
+  { x: 205, w: 80, h: 185 },
+  { x: 280, w: 135, h: 295 },
+  { x: 410, w: 95, h: 220 },
+  { x: 500, w: 140, h: 310 },
+  { x: 635, w: 105, h: 245 },
+  { x: 735, w: 130, h: 285 },
+  { x: 860, w: 95, h: 200 },
+  { x: 950, w: 145, h: 270 },
+  { x: 1090, w: 110, h: 235 },
+  { x: 1195, w: 90, h: 195 },
+];
+
+const NEAR_BUILDINGS = [
+  { x: 24, w: 115, h: 155, cols: 3, rows: 5 },
+  { x: 170, w: 95, h: 195, cols: 3, rows: 6 },
+  { x: 430, w: 125, h: 175, cols: 4, rows: 5 },
+  { x: 685, w: 110, h: 210, cols: 3, rows: 7 },
+  { x: 970, w: 130, h: 180, cols: 4, rows: 5 },
+  { x: 1135, w: 115, h: 150, cols: 3, rows: 4 },
 ];
 
 // ---------------------------------------------------------------------------
@@ -129,7 +180,6 @@ const LEVELS = [
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
-// Ensure internal resolution matches 1280 x 720
 canvas.width = CANVAS_WIDTH;
 canvas.height = CANVAS_HEIGHT;
 
@@ -153,14 +203,14 @@ const game = {
   lives: 3,
   lastTrickName: "",
   trickMessageTimer: 0,
-  cameraX: 0,
   lastTimestamp: 0,
   deltaTime: 0,
+  elapsedTime: 0,
   rafId: null,
 };
 
 const player = {
-  x: 140,
+  x: 86,
   y: 540,
   width: 56,
   height: 54,
@@ -246,7 +296,6 @@ function startLevel(index) {
   game.comboTimer = 0;
   game.lastTrickName = "";
   game.trickMessageTimer = 0;
-  game.cameraX = 0;
 
   player.x = level.spawn.x;
   player.y = level.spawn.y;
@@ -274,6 +323,8 @@ function restartGame() {
 // 6. Update Loop
 // ---------------------------------------------------------------------------
 function update(dt) {
+  game.elapsedTime += dt;
+
   if (game.state !== GAME_STATES.PLAYING) {
     input.jumpJustPressed = false;
     return;
@@ -341,17 +392,18 @@ function update(dt) {
   }
 
   // Gravity & integration
+  const prevBottom = player.y + player.height;
   player.vy += PHYSICS.gravity * dt;
   player.x += player.vx * dt;
   player.y += player.vy * dt;
 
-  // World bounds
-  if (player.x < 20) {
-    player.x = 20;
+  // Single-screen horizontal bounds
+  if (player.x < 16) {
+    player.x = 16;
     player.vx = 0;
   }
-  if (player.x + player.width > level.worldWidth - 20) {
-    player.x = level.worldWidth - 20 - player.width;
+  if (player.x + player.width > CANVAS_WIDTH - 16) {
+    player.x = CANVAS_WIDTH - 16 - player.width;
     player.vx = 0;
   }
 
@@ -365,32 +417,55 @@ function update(dt) {
     player.isTricking = false;
   }
 
+  // Elevated platform top landings
+  for (const plat of level.platforms) {
+    const withinX = player.x + player.width - 8 > plat.x && player.x + 8 < plat.x + plat.width;
+    const landing = player.vy >= 0 && prevBottom <= plat.y + 16 && player.y + player.height >= plat.y;
+    if (withinX && landing) {
+      player.y = plat.y - player.height;
+      player.vy = 0;
+      player.onGround = true;
+      player.rotation = 0;
+      player.isTricking = false;
+    }
+  }
+
   // Rail grinding / landing
   for (const rail of level.rails) {
-    const withinX = player.x + player.width > rail.x && player.x < rail.x + rail.width;
+    const withinX = player.x + player.width - 6 > rail.x && player.x + 6 < rail.x + rail.width;
     const fallingOntoRail =
-      player.vy >= 0 &&
-      player.y + player.height >= rail.y &&
-      player.y + player.height <= rail.y + rail.height + 16;
+      player.vy >= 0 && prevBottom <= rail.y + 14 && player.y + player.height >= rail.y;
 
     if (withinX && fallingOntoRail) {
       player.y = rail.y - player.height;
       player.vy = 0;
       player.onGround = true;
-      addScore(Math.round(80 * dt));
+      addScore(Math.round(90 * dt));
     }
   }
 
-  // Ramps launch boost
+  // Ramp slope launch boost
   for (const ramp of level.ramps) {
-    const overlaps =
-      player.x + player.width > ramp.x &&
-      player.x < ramp.x + ramp.width &&
-      player.y + player.height >= ramp.y &&
-      player.y < ramp.y + ramp.height;
-    if (overlaps && player.vx > 120 && player.onGround) {
-      player.vy = PHYSICS.jumpVelocity * 1.12;
-      player.onGround = false;
+    const centerX = player.x + player.width / 2;
+    if (centerX >= ramp.x && centerX <= ramp.x + ramp.width) {
+      const t = (centerX - ramp.x) / ramp.width;
+      const slopeY =
+        ramp.dir === "right"
+          ? ramp.y + ramp.height * (1 - t)
+          : ramp.y + ramp.height * t;
+
+      if (player.y + player.height >= slopeY && player.vy >= 0) {
+        player.y = slopeY - player.height;
+        player.vy = 0;
+        player.onGround = true;
+
+        if ((ramp.dir === "right" && player.vx > 180) || (ramp.dir === "left" && player.vx < -180)) {
+          if (t > 0.8 || t < 0.2) {
+            player.vy = PHYSICS.jumpVelocity * 1.08;
+            player.onGround = false;
+          }
+        }
+      }
     }
   }
 
@@ -399,10 +474,10 @@ function update(dt) {
     if (item.collected) continue;
     const dx = player.x + player.width / 2 - item.x;
     const dy = player.y + player.height / 2 - item.y;
-    if (Math.hypot(dx, dy) < 42) {
+    if (Math.hypot(dx, dy) < 40) {
       item.collected = true;
       addScore(item.points);
-      showTrickBanner(`+${item.points} Token`);
+      showTrickBanner(`+${item.points} Star!`);
     }
   }
 
@@ -434,10 +509,6 @@ function update(dt) {
   if (game.trickMessageTimer > 0) {
     game.trickMessageTimer -= dt;
   }
-
-  // Camera follow
-  const targetCameraX = player.x - CANVAS_WIDTH * 0.35;
-  game.cameraX = Math.max(0, Math.min(level.worldWidth - CANVAS_WIDTH, targetCameraX));
 
   // High score update
   if (game.score > game.highScore) {
@@ -483,116 +554,28 @@ function rectsOverlap(a, b) {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Render Loop
+// 7. Render Loop — Attractive Single-Screen 2D Skatepark
 // ---------------------------------------------------------------------------
 function render() {
   const level = getCurrentLevel();
 
-  // Sky gradient
-  const sky = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-  sky.addColorStop(0, level.theme.skyTop);
-  sky.addColorStop(1, level.theme.skyBottom);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-  // Subtle horizon skyline
-  ctx.save();
-  ctx.translate(-game.cameraX * 0.25, 0);
-  ctx.fillStyle = "rgba(10, 15, 30, 0.28)";
-  for (let x = 0; x < 2400; x += 140) {
-    const h = 110 + ((x * 17) % 130);
-    ctx.fillRect(x, level.groundY - h, 110, h);
-  }
-  ctx.restore();
-
-  // World space
-  ctx.save();
-  ctx.translate(-game.cameraX, 0);
-
-  // Ground
-  ctx.fillStyle = level.theme.ground;
-  ctx.fillRect(0, level.groundY, level.worldWidth, CANVAS_HEIGHT - level.groundY);
-  ctx.fillStyle = level.theme.stripe;
-  ctx.fillRect(0, level.groundY, level.worldWidth, 6);
-
-  // Ramps
-  for (const ramp of level.ramps) {
-    ctx.fillStyle = "#475569";
-    ctx.beginPath();
-    ctx.moveTo(ramp.x, ramp.y + ramp.height);
-    ctx.lineTo(ramp.x + ramp.width, ramp.y);
-    ctx.lineTo(ramp.x + ramp.width, ramp.y + ramp.height);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = level.theme.accent;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  }
-
-  // Rails
-  for (const rail of level.rails) {
-    ctx.fillStyle = "#cbd5e1";
-    ctx.fillRect(rail.x, rail.y, rail.width, rail.height);
-    ctx.fillStyle = "#64748b";
-    ctx.fillRect(rail.x + 14, rail.y + rail.height, 8, level.groundY - (rail.y + rail.height));
-    ctx.fillRect(
-      rail.x + rail.width - 22,
-      rail.y + rail.height,
-      8,
-      level.groundY - (rail.y + rail.height)
-    );
-  }
-
-  // Obstacles
-  for (const obs of level.obstacles) {
-    if (obs.type === "cone") {
-      ctx.fillStyle = "#fb923c";
-      ctx.beginPath();
-      ctx.moveTo(obs.x + obs.width / 2, obs.y);
-      ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
-      ctx.lineTo(obs.x, obs.y + obs.height);
-      ctx.closePath();
-      ctx.fill();
-    } else {
-      ctx.fillStyle = "#ef4444";
-      ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(obs.x + 6, obs.y + 10, obs.width - 12, 8);
-    }
-  }
-
-  // Collectibles
-  for (const item of level.collectibles) {
-    if (item.collected) continue;
-    ctx.beginPath();
-    ctx.arc(item.x, item.y, 16, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffd166";
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#fff7ed";
-    ctx.stroke();
-  }
-
-  // Finish flag
-  ctx.fillStyle = "#e2e8f0";
-  ctx.fillRect(level.finishX, level.groundY - 150, 8, 150);
-  ctx.fillStyle = level.theme.accent;
-  ctx.fillRect(level.finishX + 8, level.groundY - 150, 68, 42);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 14px Segoe UI, sans-serif";
-  ctx.fillText("FINISH", level.finishX + 16, level.groundY - 124);
-
-  // Player & skateboard
+  drawSkyAndSun(level);
+  drawClouds(level);
+  drawCitySkyline(level);
+  drawParkDecorations(level);
+  drawGround(level);
+  drawPlatforms(level);
+  drawRamps(level);
+  drawRails(level);
+  drawObstacles(level);
+  drawCollectibles(level);
+  drawFinishFlag(level);
   drawPlayer();
-
-  ctx.restore();
-
-  // HUD
   drawHUD(level);
 
   // State overlays
   if (game.state === GAME_STATES.MENU) {
-    drawOverlay("SKATEBOARD TRIK", "2 Levels Ready — Press ENTER to Start", "#ffd166");
+    drawOverlay("SKATEBOARD TRIK", "Press ENTER to Ride  |  2 Skatepark Levels", "#ffd166");
   } else if (game.state === GAME_STATES.PAUSED) {
     drawOverlay("PAUSED", "Press P to Resume  |  Press R to Restart", "#ffffff");
   } else if (game.state === GAME_STATES.LEVEL_COMPLETE) {
@@ -612,6 +595,360 @@ function render() {
   }
 }
 
+function drawSkyAndSun(level) {
+  const { theme } = level;
+  const sky = ctx.createLinearGradient(0, 0, 0, level.groundY);
+  sky.addColorStop(0, theme.skyTop);
+  sky.addColorStop(0.58, theme.skyMid);
+  sky.addColorStop(1, theme.skyBottom);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+  // Sun / Moon with soft glow
+  const sunX = level.id === 1 ? 990 : 260;
+  const sunY = level.id === 1 ? 185 : 155;
+  const glow = ctx.createRadialGradient(sunX, sunY, 24, sunX, sunY, 130);
+  glow.addColorStop(0, theme.sunGlow);
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 130, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = theme.sunColor;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 48, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawClouds(level) {
+  const drift = (game.elapsedTime * 10) % (CANVAS_WIDTH + 260);
+  ctx.fillStyle = level.theme.cloudColor;
+  const clouds = [
+    { x: 140, y: 120, s: 1.0 },
+    { x: 520, y: 165, s: 0.85 },
+    { x: 860, y: 110, s: 1.15 },
+    { x: 1160, y: 155, s: 0.9 },
+  ];
+
+  for (const c of clouds) {
+    const cx = ((c.x + drift) % (CANVAS_WIDTH + 240)) - 120;
+    ctx.beginPath();
+    ctx.arc(cx, c.y, 26 * c.s, 0, Math.PI * 2);
+    ctx.arc(cx + 28 * c.s, c.y - 10 * c.s, 32 * c.s, 0, Math.PI * 2);
+    ctx.arc(cx + 60 * c.s, c.y, 24 * c.s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawCitySkyline(level) {
+  const { theme, groundY } = level;
+
+  // Far silhouettes
+  ctx.fillStyle = theme.cityFar;
+  for (const b of FAR_BUILDINGS) {
+    ctx.fillRect(b.x, groundY - b.h, b.w, b.h);
+  }
+
+  // Near buildings with lit windows
+  for (const b of NEAR_BUILDINGS) {
+    const topY = groundY - b.h;
+    ctx.fillStyle = theme.cityNear;
+    ctx.fillRect(b.x, topY, b.w, b.h);
+
+    // Rooftop trim
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(b.x, topY, b.w, 4);
+
+    // Windows grid
+    const padX = 14;
+    const padY = 18;
+    const gapX = (b.w - padX * 2) / b.cols;
+    const gapY = (b.h - padY * 2) / b.rows;
+    for (let r = 0; r < b.rows; r++) {
+      for (let c = 0; c < b.cols; c++) {
+        const lit = (r * 7 + c * 13 + b.x) % 5 !== 0;
+        ctx.fillStyle = lit ? theme.windowLit : theme.windowDim;
+        ctx.globalAlpha = lit ? 0.72 : 0.45;
+        ctx.fillRect(b.x + padX + c * gapX, topY + padY + r * gapY, Math.max(8, gapX - 8), Math.max(10, gapY - 10));
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawParkDecorations(level) {
+  const { theme, groundY } = level;
+
+  // Back spectator fence
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY - 58);
+  ctx.lineTo(CANVAS_WIDTH, groundY - 58);
+  for (let x = 0; x < CANVAS_WIDTH; x += 32) {
+    ctx.moveTo(x, groundY - 58);
+    ctx.lineTo(x, groundY);
+  }
+  ctx.stroke();
+
+  // Stadium floodlight poles
+  const poles = [140, 640, 1120];
+  for (const px of poles) {
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(px - 3, groundY - 210, 6, 210);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(px - 22, groundY - 222, 44, 14);
+
+    // Light cone
+    const cone = ctx.createRadialGradient(px, groundY - 212, 4, px, groundY - 160, 110);
+    cone.addColorStop(0, "rgba(255, 250, 220, 0.28)");
+    cone.addColorStop(1, "rgba(255, 250, 220, 0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.arc(px, groundY - 190, 110, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Stylized park trees
+  const trees = [62, 560, 1085];
+  for (const tx of trees) {
+    ctx.fillStyle = theme.treeTrunk;
+    ctx.fillRect(tx - 6, groundY - 68, 12, 68);
+    ctx.fillStyle = theme.treeLeaf;
+    ctx.beginPath();
+    ctx.arc(tx, groundY - 82, 28, 0, Math.PI * 2);
+    ctx.arc(tx - 18, groundY - 68, 20, 0, Math.PI * 2);
+    ctx.arc(tx + 18, groundY - 68, 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hanging sports pennant banner
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(140, groundY - 208);
+  ctx.quadraticCurveTo(390, groundY - 168, 640, groundY - 208);
+  ctx.quadraticCurveTo(880, groundY - 168, 1120, groundY - 208);
+  ctx.stroke();
+
+  const colors = [theme.accent, theme.stripe, theme.accentAlt, theme.banner];
+  for (let i = 0; i < 16; i++) {
+    const t = i / 15;
+    const x = 160 + t * 940;
+    const segT = (x <= 640 ? (x - 140) / 500 : (x - 640) / 480);
+    const y = groundY - 208 + Math.sin(segT * Math.PI) * 20;
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y);
+    ctx.lineTo(x + 10, y);
+    ctx.lineTo(x, y + 22);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawGround(level) {
+  const { theme, groundY } = level;
+
+  // Concrete deck surface
+  ctx.fillStyle = theme.groundTop;
+  ctx.fillRect(0, groundY, CANVAS_WIDTH, 22);
+
+  // Lower apron
+  ctx.fillStyle = theme.groundBody;
+  ctx.fillRect(0, groundY + 22, CANVAS_WIDTH, CANVAS_HEIGHT - (groundY + 22));
+
+  // Painted sports stripe along curb
+  ctx.fillStyle = theme.stripe;
+  ctx.fillRect(0, groundY, CANVAS_WIDTH, 6);
+
+  // Concrete expansion joints
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+  ctx.lineWidth = 2;
+  for (let x = 80; x < CANVAS_WIDTH; x += 120) {
+    ctx.beginPath();
+    ctx.moveTo(x, groundY + 6);
+    ctx.lineTo(x - 18, CANVAS_HEIGHT);
+    ctx.stroke();
+  }
+
+  // Subtle dashed lane line on lower ground
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  for (let x = 24; x < CANVAS_WIDTH; x += 84) {
+    ctx.fillRect(x, groundY + 48, 46, 6);
+  }
+}
+
+function drawPlatforms(level) {
+  const { theme } = level;
+  for (const plat of level.platforms) {
+    // Platform body
+    ctx.fillStyle = plat.color;
+    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+
+    // Top deck highlight
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(plat.x, plat.y, plat.width, 14);
+
+    // Sports accent trim band
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(plat.x, plat.y + 14, plat.width, 7);
+
+    // Side structural panel
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(plat.x + 10, plat.y + 30, plat.width - 20, plat.height - 40);
+
+    // Decorative diagonal stripe
+    ctx.fillStyle = theme.accentAlt;
+    ctx.globalAlpha = 0.75;
+    ctx.fillRect(plat.x + 16, plat.y + plat.height - 26, plat.width - 32, 8);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawRamps(level) {
+  const { theme } = level;
+  for (const ramp of level.ramps) {
+    ctx.fillStyle = "#475569";
+    ctx.beginPath();
+    if (ramp.dir === "right") {
+      ctx.moveTo(ramp.x, ramp.y + ramp.height);
+      ctx.lineTo(ramp.x + ramp.width, ramp.y);
+      ctx.lineTo(ramp.x + ramp.width, ramp.y + ramp.height);
+    } else {
+      ctx.moveTo(ramp.x, ramp.y);
+      ctx.lineTo(ramp.x + ramp.width, ramp.y + ramp.height);
+      ctx.lineTo(ramp.x, ramp.y + ramp.height);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Ramp coping edge
+    ctx.strokeStyle = theme.stripe;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    if (ramp.dir === "right") {
+      ctx.moveTo(ramp.x, ramp.y + ramp.height);
+      ctx.lineTo(ramp.x + ramp.width, ramp.y);
+    } else {
+      ctx.moveTo(ramp.x, ramp.y);
+      ctx.lineTo(ramp.x + ramp.width, ramp.y + ramp.height);
+    }
+    ctx.stroke();
+
+    // Side accent stripe
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ramp.x + 6, ramp.y + ramp.height - 10, ramp.width - 12, 2);
+  }
+}
+
+function drawRails(level) {
+  const { groundY, theme } = level;
+  for (const rail of level.rails) {
+    // Support posts down to ground or nearest platform
+    let supportBottom = groundY;
+    for (const plat of level.platforms) {
+      if (rail.x >= plat.x && rail.x + rail.width <= plat.x + plat.width) {
+        supportBottom = plat.y;
+        break;
+      }
+    }
+
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(rail.x + 12, rail.y + rail.height, 8, supportBottom - (rail.y + rail.height));
+    ctx.fillRect(rail.x + rail.width - 20, rail.y + rail.height, 8, supportBottom - (rail.y + rail.height));
+
+    // Metallic rail bar
+    const grad = ctx.createLinearGradient(0, rail.y, 0, rail.y + rail.height);
+    grad.addColorStop(0, "#f8fafc");
+    grad.addColorStop(0.5, "#94a3b8");
+    grad.addColorStop(1, "#475569");
+    ctx.fillStyle = grad;
+    ctx.fillRect(rail.x, rail.y, rail.width, rail.height);
+
+    // End caps
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(rail.x, rail.y, 6, rail.height);
+    ctx.fillRect(rail.x + rail.width - 6, rail.y, 6, rail.height);
+  }
+}
+
+function drawObstacles(level) {
+  for (const obs of level.obstacles) {
+    if (obs.type === "cone") {
+      ctx.fillStyle = "#fb923c";
+      ctx.beginPath();
+      ctx.moveTo(obs.x + obs.width / 2, obs.y);
+      ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+      ctx.lineTo(obs.x, obs.y + obs.height);
+      ctx.closePath();
+      ctx.fill();
+      // White reflective stripe
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(obs.x + 8, obs.y + 18, obs.width - 16, 6);
+    } else {
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(obs.x + 6, obs.y + 9, obs.width - 12, 8);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(obs.x + 6, obs.y + obs.height - 6, 10, 6);
+      ctx.fillRect(obs.x + obs.width - 16, obs.y + obs.height - 6, 10, 6);
+    }
+  }
+}
+
+function drawCollectibles(level) {
+  const pulse = Math.sin(game.elapsedTime * 5) * 3;
+  for (const item of level.collectibles) {
+    if (item.collected) continue;
+    const cy = item.y + pulse;
+
+    // Outer glow
+    ctx.fillStyle = "rgba(255, 209, 102, 0.25)";
+    ctx.beginPath();
+    ctx.arc(item.x, cy, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Coin/star badge
+    ctx.beginPath();
+    ctx.arc(item.x, cy, 14, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffd166";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fff7ed";
+    ctx.stroke();
+
+    ctx.fillStyle = "#b45309";
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("★", item.x, cy + 4);
+    ctx.textAlign = "left";
+  }
+}
+
+function drawFinishFlag(level) {
+  const { finishX, groundY, theme } = level;
+  ctx.fillStyle = "#e2e8f0";
+  ctx.fillRect(finishX, groundY - 148, 8, 148);
+
+  ctx.fillStyle = theme.accent;
+  ctx.fillRect(finishX + 8, groundY - 148, 76, 40);
+
+  // Checkered strip
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "#ffffff" : "#0f172a";
+    ctx.fillRect(finishX + 8, groundY - 148 + i * 10, 10, 10);
+  }
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 13px Segoe UI, sans-serif";
+  ctx.fillText("FINISH", finishX + 24, groundY - 123);
+}
+
 function drawPlayer() {
   if (player.invulnerableTimer > 0 && Math.floor(player.invulnerableTimer * 12) % 2 === 0) {
     return;
@@ -624,6 +961,9 @@ function drawPlayer() {
   // Skateboard deck
   ctx.fillStyle = "#ff6b35";
   ctx.fillRect(-30, 18, 60, 8);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillRect(-20, 20, 40, 3);
+
   // Wheels
   ctx.fillStyle = "#f8fafc";
   ctx.beginPath();
@@ -631,53 +971,64 @@ function drawPlayer() {
   ctx.arc(18, 28, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Skater body
-  ctx.fillStyle = "#38bdf8";
+  // Skater jersey
+  ctx.fillStyle = "#0ea5e9";
   ctx.fillRect(-10, -8, 20, 26);
-  // Head
+  ctx.fillStyle = "#ffd166";
+  ctx.fillRect(-10, 4, 20, 5);
+
+  // Head & helmet
   ctx.fillStyle = "#fde68a";
   ctx.beginPath();
   ctx.arc(0, -18, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ef476f";
+  ctx.beginPath();
+  ctx.arc(0, -21, 11, Math.PI, 0);
   ctx.fill();
 
   ctx.restore();
 }
 
 function drawHUD(level) {
-  ctx.fillStyle = "rgba(10, 15, 30, 0.55)";
-  ctx.fillRect(16, 16, CANVAS_WIDTH - 32, 54);
+  ctx.fillStyle = "rgba(10, 15, 30, 0.62)";
+  ctx.fillRect(16, 14, CANVAS_WIDTH - 32, 52);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(16, 14, CANVAS_WIDTH - 32, 52);
 
   ctx.fillStyle = "#f8fafc";
   ctx.font = "bold 20px Segoe UI, sans-serif";
-  ctx.fillText(`Level ${level.id}: ${level.name}`, 32, 50);
+  ctx.fillText(`Level ${level.id}: ${level.name}`, 32, 47);
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#ffd166";
-  ctx.fillText(`Score: ${game.score}`, CANVAS_WIDTH / 2 - 80, 50);
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillText(`Combo: x${game.combo}`, CANVAS_WIDTH / 2 + 80, 50);
+  ctx.fillText(`Score: ${game.score}`, CANVAS_WIDTH / 2 - 80, 47);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText(`Combo: x${game.combo}`, CANVAS_WIDTH / 2 + 80, 47);
 
   ctx.textAlign = "right";
-  ctx.fillText(`Lives: ${game.lives}   Time: ${Math.ceil(game.timeRemaining)}s`, CANVAS_WIDTH - 32, 50);
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillText(`Lives: ${game.lives}   Time: ${Math.ceil(game.timeRemaining)}s`, CANVAS_WIDTH - 32, 47);
   ctx.textAlign = "left";
 
   if (game.trickMessageTimer > 0 && game.lastTrickName) {
     ctx.textAlign = "center";
-    ctx.font = "bold 28px Segoe UI, sans-serif";
+    ctx.font = "bold 30px Segoe UI, sans-serif";
     ctx.fillStyle = "#ffd166";
-    ctx.fillText(game.lastTrickName, CANVAS_WIDTH / 2, 120);
+    ctx.fillText(game.lastTrickName, CANVAS_WIDTH / 2, 112);
     ctx.textAlign = "left";
   }
 }
 
 function drawOverlay(title, subtitle, accentColor) {
-  ctx.fillStyle = "rgba(10, 15, 30, 0.72)";
+  ctx.fillStyle = "rgba(9, 14, 28, 0.72)";
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   ctx.textAlign = "center";
   ctx.fillStyle = accentColor;
   ctx.font = "bold 64px Segoe UI, sans-serif";
-  ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20);
+  ctx.fillText(title, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 18);
 
   ctx.fillStyle = "#e2e8f0";
   ctx.font = "24px Segoe UI, sans-serif";
@@ -691,7 +1042,7 @@ function drawOverlay(title, subtitle, accentColor) {
 function gameLoop(timestamp) {
   if (!game.lastTimestamp) game.lastTimestamp = timestamp;
   const rawDt = (timestamp - game.lastTimestamp) / 1000;
-  game.deltaTime = Math.min(rawDt, 0.05); // Cap dt for stability
+  game.deltaTime = Math.min(rawDt, 0.05);
   game.lastTimestamp = timestamp;
 
   update(game.deltaTime);
