@@ -202,6 +202,9 @@ const game = {
   highScore: 0,
   combo: 1,
   comboTimer: 0,
+  consecutiveTricks: 0,
+  trickChain: [],
+  chainPoints: 0,
   timeRemaining: LEVELS[0].timeLimit,
   lives: 3,
   lastTrickName: "",
@@ -330,6 +333,9 @@ function startLevel(index) {
   game.timeRemaining = level.timeLimit;
   game.combo = 1;
   game.comboTimer = 0;
+  game.consecutiveTricks = 0;
+  game.trickChain = [];
+  game.chainPoints = 0;
   game.balance = 0;
   game.lastTrickName = "";
   game.trickFeedbackType = "info";
@@ -434,15 +440,19 @@ function update(dt) {
     player.activeTrick = "Ollie";
     player.trickDuration = 0.56;
     player.trickTimer = player.trickDuration;
+    game.trickChain.push("Ollie");
+    game.chainPoints += 100;
     player.scaleX = 0.86;
     player.scaleY = 1.16;
     spawnDust(player.x + player.width / 2, player.y + player.height, 8, "rgba(255, 209, 102, 0.85)");
-    showTrickBanner("Ollie!", "info");
+    showTrickBanner("Ollie! Chain J/K", "info");
   }
   input.ollieJustPressed = false;
 
-  // Air tricks
-  if (!player.onGround && !player.isTricking) {
+  // Air tricks (can be chained after Ollie or another completed trick)
+  const canChainTrick =
+    !player.onGround && (!player.isTricking || player.activeTrick === "Ollie");
+  if (canChainTrick) {
     if (input.trickSpin) {
       startTrick("360 Spin", 150);
     } else if (input.trickFlip) {
@@ -552,20 +562,32 @@ function update(dt) {
     }
   }
 
-  // Landing squash animation, dust puff & Ollie completion check
+  // Landing squash animation, dust puff & trick chain completion check
   if (player.onGround && !player.wasOnGround) {
     player.scaleX = 1.18;
     player.scaleY = 0.82;
     spawnDust(player.x + player.width / 2, player.y + player.height, 9);
 
-    if (player.ollieActive) {
+    if (game.trickChain.length > 0) {
+      // Failed landing if still mid-spin (not an Ollie)
+      const landedBadly = player.isTricking && player.activeTrick !== "Ollie";
+      if (landedBadly) {
+        resetCombo("Sloppy Landing! Combo Lost");
+      } else {
+        game.consecutiveTricks += game.trickChain.length;
+        game.combo = Math.min(8, game.combo + game.trickChain.length);
+        game.comboTimer = 4.0;
+        const awarded = game.chainPoints * game.combo;
+        addScore(awarded);
+        const label = game.trickChain.join(" + ");
+        showTrickBanner(`${label}! +${awarded} (${game.consecutiveTricks} Streak)`, "success");
+      }
+      game.trickChain = [];
+      game.chainPoints = 0;
       player.ollieActive = false;
       player.activeTrick = null;
-      game.combo = Math.min(5, game.combo + 1);
-      game.comboTimer = 3.5;
-      const olliePoints = 100 * game.combo;
-      addScore(olliePoints);
-      showTrickBanner(`Ollie Landed! +${olliePoints}`, "success");
+      player.isTricking = false;
+      player.rotation = 0;
     }
   }
   player.wasOnGround = player.onGround;
@@ -617,10 +639,9 @@ function update(dt) {
   } else {
     for (const obs of level.obstacles) {
       if (rectsOverlap(player, obs)) {
-        const wasDoingTrick = player.isTricking || player.ollieActive;
+        const wasDoingTrick = player.isTricking || player.ollieActive || game.trickChain.length > 0;
         game.lives -= 1;
-        game.combo = 1;
-        game.comboTimer = 0;
+        resetCombo(wasDoingTrick ? "Bail! Trick Chain Failed" : "Ouch! Lost Combo");
         player.isTricking = false;
         player.ollieActive = false;
         player.activeTrick = null;
@@ -628,7 +649,6 @@ function update(dt) {
         player.invulnerableTimer = 1.4;
         player.vy = -340;
         player.vx = -200 * player.facing;
-        showTrickBanner(wasDoingTrick ? "Bail! Trick Failed" : "Ouch! Lost Combo", "fail");
         if (game.lives <= 0) {
           game.state = GAME_STATES.GAME_OVER;
           return;
@@ -672,12 +692,23 @@ function update(dt) {
 function startTrick(name, points) {
   player.isTricking = true;
   player.activeTrick = name;
-  player.trickTimer = 0.48;
-  player.trickDuration = 0.48;
-  game.combo = Math.min(5, game.combo + 1);
-  game.comboTimer = 3.5;
-  addScore(points * game.combo);
-  showTrickBanner(`${name}! +${points * game.combo}`, "success");
+  player.trickTimer = 0.42;
+  player.trickDuration = 0.42;
+  game.trickChain.push(name);
+  game.chainPoints += points;
+  game.comboTimer = 4.0;
+  showTrickBanner(game.trickChain.join(" + "), "info");
+}
+
+function resetCombo(message) {
+  game.combo = 1;
+  game.comboTimer = 0;
+  game.consecutiveTricks = 0;
+  game.trickChain = [];
+  game.chainPoints = 0;
+  if (message) {
+    showTrickBanner(message, "fail");
+  }
 }
 
 function addScore(points) {
@@ -1279,21 +1310,21 @@ function drawHUD(level) {
   ctx.font = "bold 24px Segoe UI, sans-serif";
   ctx.fillText(`SCORE: ${game.score}`, 32, 60);
 
-  // Center-Left: Combo multiplier + decay bar
+  // Center-Left: Combo multiplier + decay bar + streak
   const comboX = CANVAS_WIDTH / 2 - 150;
   ctx.textAlign = "center";
   ctx.fillStyle = game.combo > 1 ? "#38bdf8" : "#94a3b8";
-  ctx.font = "bold 13px Segoe UI, sans-serif";
-  ctx.fillText("COMBO", comboX, 31);
+  ctx.font = "bold 12px Segoe UI, sans-serif";
+  ctx.fillText(`COMBO (${game.consecutiveTricks} STREAK)`, comboX, 30);
   ctx.font = "bold 22px Segoe UI, sans-serif";
-  ctx.fillText(`x${game.combo}`, comboX, 56);
+  ctx.fillText(`x${game.combo}`, comboX, 55);
 
   if (game.combo > 1 && game.comboTimer > 0) {
-    const pct = Math.max(0, Math.min(1, game.comboTimer / 3.5));
+    const pct = Math.max(0, Math.min(1, game.comboTimer / 4.0));
     ctx.fillStyle = "rgba(255,255,255,0.15)";
-    ctx.fillRect(comboX - 42, 62, 84, 5);
+    ctx.fillRect(comboX - 46, 62, 92, 5);
     ctx.fillStyle = "#38bdf8";
-    ctx.fillRect(comboX - 42, 62, 84 * pct, 5);
+    ctx.fillRect(comboX - 46, 62, 92 * pct, 5);
   }
 
   // Center-Right: Balance indicator meter
