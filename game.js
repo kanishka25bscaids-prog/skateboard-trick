@@ -970,8 +970,8 @@ function render() {
     drawOverlay(title, sub, "#f87171", "RETRY");
   } else if (game.state === GAME_STATES.VICTORY) {
     drawOverlay(
-      "ALL LEVELS CLEARED!",
-      `Final Score: ${game.score}  |  High Score: ${game.highScore}`,
+      "🏆 VICTORY!",
+      `Score: ${game.score}  |  Best: ${game.highScore}  |  Combo: x${game.bestComboInLevel}  |  Time Left: ${Math.ceil(game.timeRemaining)}s`,
       "#ffd166",
       "PLAY AGAIN"
     );
